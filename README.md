@@ -6,7 +6,7 @@
 |---|---|---|
 | `art/<名称>/` | `manifest.json` | `stock-monitor`：股票行情面板 |
 | `mcp/<名称>/` | `mcp.server.json` | `stock-api`：只读行情工具 |
-| `capability/<名称>/` | `capability.manifest.json` | 暂无 |
+| `capability/<名称>/` | `capability.manifest.json` | [ocr](capability/ocr/README.md)：Otter 贴图文字与条码识别 |
 
 目录名不是发布身份；依赖以清单里的 publisher、包 ID 和版本为准。股票面板依赖 `neuro.official/stock-api` 的 `2.9.0` 版，MCP 可以单独使用。首批源码来自 Loom `e1f393fc3affa96c8744e398b3163ab947544113`。仓内保留固定的第三方依赖、补丁、来源摘要和许可证，第三方文件仍适用其各自许可证。
 

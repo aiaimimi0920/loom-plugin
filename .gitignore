@@ -10,6 +10,8 @@
 *.sha256
 *.exe
 *.dll
+*.onnx
+*.pdb
 *.pfx
 *.pem
 *.key

@@ -1,0 +1,26 @@
+[workspace]
+resolver = "2"
+members = ["apps/ocr-host", "crates/loom_ocr"]
+
+[workspace.package]
+version = "0.2.2"
+edition = "2021"
+authors = ["Loom contributors"]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/aiaimimi0920/loom-plugin"
+
+[workspace.dependencies]
+anyhow = "1.0"
+base64 = "0.22"
+image = { version = "0.25", default-features = false, features = ["png"] }
+num_cpus = "1.17"
+ort = { version = "=2.0.0-rc.10", default-features = false, features = ["std", "load-dynamic", "download-binaries", "copy-dylibs"] }
+paddle-ocr-rs = { version = "=0.6.1", default-features = false }
+rayon = "1.10"
+rxing = { version = "0.9.2", default-features = false, features = ["client_support", "encoding_rs", "decoders", "full_barcode_format_support", "multi_barcode_readers"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "1.0"
+zerocopy = "=0.8.56"
+loom_ocr = { path = "crates/loom_ocr" }
+loom_protocol = { git = "https://github.com/aiaimimi0920/Loom.git", rev = "e1f393fc3affa96c8744e398b3163ab947544113" }
