@@ -1,0 +1,32 @@
+# loom-plugin
+
+独立于 Loom 桌面端和 daemon 的插件源码仓库。一个目录对应一个可独立开发和发布的包：
+
+| 目录 | 清单 | 目前的插件 |
+|---|---|---|
+| `art/<名称>/` | `manifest.json` | `stock-monitor`：股票行情面板 |
+| `mcp/<名称>/` | `mcp.server.json` | `stock-api`：只读行情工具 |
+| `capability/<名称>/` | `capability.manifest.json` | 暂无 |
+
+目录名不是发布身份；依赖以清单里的 publisher、包 ID 和版本为准。股票面板依赖 `neuro.official/stock-api` 的 `2.9.0` 版，MCP 可以单独使用。首批源码来自 Loom `e1f393fc3affa96c8744e398b3163ab947544113`。仓内保留固定的第三方依赖、补丁、来源摘要和许可证，第三方文件仍适用其各自许可证。
+
+## 开发与分发
+
+在仓库根目录运行以下离线测试，不需要运行中的 Loom 服务或行情账号：
+
+```powershell
+node --test mcp/stock-api/runtime/stock-api-entry.test.js
+node tests/stock-monitor-surface.mjs
+```
+
+从仓库根目录构建首批两个插件（输出目录须不存在）：
+
+```powershell
+python scripts/build_stock.py --output out/stock-local
+```
+
+使用 `--node <node.exe>` 指定与清单哈希一致的 Node 运行时。正式签名使用仓外的 `--signing-key <密钥文件> --sdk <loom-plugin.exe>`。校验后交付两个 ZIP 和各自的 SHA-256；这个命令不会上传。
+
+仓库维护源码和构建工具；生成的 ZIP、SHA-256、下载的运行时及发布私钥均不进入 Git。插件产物经验证后单独交付商店，不随 Loom 桌面版发包。源码中的 PowerShell 统一为 UTF-8 无 BOM；打包阶段负责 Windows PowerShell 5.1 所需的运行时编码。
+
+**上架不是打包的一部分。** 当前股票清单保留既有 `neuro.official` 身份。Loom 自托管商店的 `/publish` 要求平台注册的 publisher 和有效签名；不要只改清单的一侧来绕过校验。上架前须确认目标商店、发布身份、依赖绑定和签名密钥，密钥仅由发布环境提供。

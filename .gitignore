@@ -1,0 +1,16 @@
+/out/
+/.tmp/
+**/node_modules/
+**/target/
+**/__pycache__/
+.env
+.env.*
+!.env.example
+*.zip
+*.sha256
+*.exe
+*.dll
+*.pfx
+*.pem
+*.key
+publisher-key*.json
