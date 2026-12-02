@@ -4,7 +4,7 @@
 
 | 目录 | 清单 | 目前的插件 |
 |---|---|---|
-| `art/<名称>/` | `manifest.json` | 股票面板、图片搜索、混合、压缩、组合工作流、色彩迁移、去背景演示，以及 Stock Card / Device Dashboard / Project Form 三个 Surface 示例 |
+| `art/<名称>/` | `manifest.json` | 股票盯盘、图片搜索、图像压缩、色彩迁移、去背景演示 |
 | `mcp/<名称>/` | `mcp.server.json` | `stock-api`、`image-search`：独立运行的行情与图片搜索工具 |
 | `capability/<名称>/` | `capability.manifest.json` | [OCR](capability/ocr/README.md)、[文字翻译](capability/text-translation/README.md)：Otter 可选能力 |
 
@@ -26,7 +26,7 @@ python scripts/build_stock.py --output out/stock-local
 python scripts/build_examples.py --output out/optional-examples
 ```
 
-股票构建使用 `--node <node.exe>` 指定与清单哈希一致的 Node 运行时。正式签名使用仓外密钥。构建不会自动上传。图片搜索 Art 依赖 `neuro.official/neuro-image-search`；混合压缩工作流依赖 Image Blend 和 Image Compress 两个子包。应先安装依赖再安装上层 Art。测试示例可以选装，不代表已经上架。
+股票构建使用 `--node <node.exe>` 指定与清单哈希一致的 Node 运行时。正式签名使用仓外密钥。构建不会自动上传。图片搜索 Art 依赖 `neuro.official/neuro-image-search`，应先安装依赖再安装上层 Art。
 
 仓库维护源码和构建工具；生成的 ZIP、SHA-256、下载的运行时及发布私钥均不进入 Git。插件产物经验证后单独交付商店，不随 Loom 桌面版发包。源码中的 PowerShell 统一为 UTF-8 无 BOM；打包阶段负责 Windows PowerShell 5.1 所需的运行时编码。
 

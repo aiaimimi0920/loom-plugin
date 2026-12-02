@@ -7,7 +7,7 @@ import tempfile
 import unittest
 import zipfile
 
-from build_examples import ARTS, SURFACES, ROOT, build_one, stage
+from build_examples import PACKAGE_GROUPS, ROOT, build_one, stage
 
 
 class ExamplePackages(unittest.TestCase):
@@ -21,7 +21,7 @@ class ExamplePackages(unittest.TestCase):
             output.mkdir()
             stage(ROOT / "shared", work / "helpers")
             manifests = {}
-            for kind, names in (("arts", ARTS), ("surfaces", SURFACES), ("mcp-servers", ("image-search",))):
+            for kind, names in PACKAGE_GROUPS:
                 group = output / kind
                 group.mkdir()
                 for name in names:
@@ -39,9 +39,10 @@ class ExamplePackages(unittest.TestCase):
                         needs_helpers = kind == "arts" and manifest["execution"]["type"] == "framework_art"
                         for member in ("runtime/common.ps1", "runtime/image-runtime-bitmap.ps1"):
                             self.assertEqual(member in archive.namelist(), needs_helpers)
-            workflow = manifests["custom-image-blend-compress-workflow"]
-            for art in workflow["metadata"]["dependencies"]["arts"]:
-                self.assertEqual(manifests[art.split("/")[1]]["metadata"]["art"]["qualifiedId"], art)
+            self.assertEqual(set(manifests), {
+                "custom-1770146354922", "custom-image-search", "custom-1770131241684",
+                "custom-remove-bg-cloud", "neuro-image-search",
+            })
             binding = manifests["custom-image-search"]["metadata"]["mcp"]
             mcp = manifests[binding["serverId"]]
             self.assertEqual(binding["packageId"], f"{mcp['publisher']['id']}/{mcp['id']}")

@@ -1,4 +1,4 @@
-"""Build optional Art samples, Surface prototypes and the Image Search MCP without a Loom checkout."""
+"""Build optional Art samples and the Image Search MCP without a Loom checkout."""
 
 import argparse
 from pathlib import Path
@@ -10,8 +10,8 @@ import tempfile
 from package_io import ROOT, archive, load, stage
 
 
-ARTS = ("image-compress", "image-blend", "image-blend-compress", "image-search", "color-transfer", "remove-bg")
-SURFACES = ("surface-stock-card", "surface-device-dashboard", "surface-project-form")
+ARTS = ("image-compress", "image-search", "color-transfer", "remove-bg")
+PACKAGE_GROUPS = (("arts", ARTS), ("mcp-servers", ("image-search",)))
 
 
 def build_one(kind, directory, work, destination, helpers, sdk, key):
@@ -76,14 +76,14 @@ def main():
         work = Path(tmp)
         assets = work / "packages"
         stage(ROOT / "shared", work / "helpers")
-        for kind, names in (("arts", ARTS), ("surfaces", SURFACES), ("mcp-servers", ("image-search",))):
+        for kind, names in PACKAGE_GROUPS:
             folder = assets / kind
             folder.mkdir(parents=True)
             for name in names:
                 build_one(kind, name, work, folder, work / "helpers", sdk, key)
         output.parent.mkdir(parents=True, exist_ok=True)
         assets.rename(output)
-    print(f"Built 6 Art samples, 3 Surface prototypes and 1 MCP package: {output}")
+    print(f"Built {len(ARTS)} Art samples and 1 MCP package: {output}")
 
 
 if __name__ == "__main__":
