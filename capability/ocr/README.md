@@ -6,7 +6,7 @@
 
 ## 构建和验证
 
-在本目录运行 `cargo build --locked --release -p loom-ocr-host`。模型和 ONNX Runtime DLL 不进 Git；请从可信的原版资源目录取得 `resources.lock` 列出的六个文件。在 Windows PowerShell 中校验资源并运行包含真实图片识别的测试：
+在本目录运行 `cargo build --locked --release -p loom-ocr-host`。模型和 ONNX Runtime DLL 不进插件源码仓；可从 [Loom 迁移前的固定资源版本](https://github.com/aiaimimi0920/Loom/tree/e1f393fc3affa96c8744e398b3163ab947544113/resources/ocr) 取得 `resources.lock` 列出的六个文件。在 Windows PowerShell 中校验资源并运行包含真实图片识别的测试：
 
 ```powershell
 $env:LOOM_OCR_TEST_RESOURCES = (Resolve-Path 'C:\path\to\ocr-resources').Path
