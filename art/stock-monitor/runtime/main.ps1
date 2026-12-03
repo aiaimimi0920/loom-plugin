@@ -126,7 +126,6 @@ try {
         status = "ready"
         statusText = $statusText
         quote = $quote
-        history = $history
         orderBook = $snapshot.orderBook
         liveTape = $snapshot.liveTape
         favoriteQuotes = @($snapshot.favoriteQuotes)
@@ -136,6 +135,11 @@ try {
         # a chart-less panel can explain why while keeping status=ready.
         historyWarning = if ([string]::IsNullOrWhiteSpace([string]$snapshot.historyError)) { $null } else { Limit-MessageLength -Message ([string]$snapshot.historyError) }
         disclaimer = $script:Disclaimer
+    }
+    # A tick fetches only the live book/tape. The host merges patches, so an
+    # unchanged chart stays in authoritative state without crossing stdout again.
+    if ($actionId -ne "stock_tick_refresh" -or $history.Count -eq 0) {
+        $statePatch.history = $history
     }
     [void](Add-ActionEcho -StatePatch $statePatch -Action $script:SurfaceAction)
     $metricsText = "Open $(Format-Price $quote.open)  High $(Format-Price $quote.high)  Low $(Format-Price $quote.low)  Prev $(Format-Price $quote.previousClose)"

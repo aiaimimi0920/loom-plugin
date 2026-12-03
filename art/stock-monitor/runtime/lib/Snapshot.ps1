@@ -59,7 +59,8 @@ function Get-StockSnapshot {
         }
         $requestedCode = try { Resolve-StockCode $requestedCodeValue } catch { "" }
         $statePeriod = Resolve-MarketPeriod (Get-ActionStateValue -Action $script:SurfaceAction -Name "period" -DefaultValue $period)
-        if ($requestedCode -eq $code -and $statePeriod -eq $period) {
+        $cachedCode = Get-ActionStateValue -Action $script:SurfaceAction -Name "code"
+        if ($requestedCode -eq $code -and $cachedCode -eq $code -and $statePeriod -eq $period) {
             $history = @(ConvertTo-HistoryRows (Get-ActionStateValue -Action $script:SurfaceAction -Name "history" -DefaultValue @()))
         }
     }
