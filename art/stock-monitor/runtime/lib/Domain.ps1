@@ -53,11 +53,11 @@ function Resolve-StockCode {
 
     if ($Value -is [System.Collections.IDictionary] -or $Value -is [System.Collections.IList] -or
         $Value -is [pscustomobject] -or $Value -is [bool]) {
-        throw "Invalid stock code format; unified codes such as SZ000034, SH600519, BJ430047, HK00700, and USAAPL are supported"
+        throw "Invalid stock code format; unified codes such as SZ000034, SH600519, BJ920047, HK00700, and USAAPL are supported"
     }
     $input = ([string]$Value).Trim().ToUpperInvariant().Replace(" ", "")
     if ([string]::IsNullOrWhiteSpace($input)) {
-        throw "Enter a stock code, such as SZ000034, SH600519, BJ430047, HK00700, or USAAPL"
+        throw "Enter a stock code, such as SZ000034, SH600519, BJ920047, HK00700, or USAAPL"
     }
     if ($input -match '^(SH|SZ|BJ)[:._-]?(\d{6})$') {
         return "$($Matches[1])$($Matches[2])"
@@ -66,7 +66,7 @@ function Resolve-StockCode {
         return "$($Matches[2])$($Matches[1])"
     }
     if ($input -match '^(\d{6})$') {
-        $market = if ($input.StartsWith("4") -or $input.StartsWith("8")) {
+        $market = if ($input.StartsWith("920") -or $input.StartsWith("4") -or $input.StartsWith("8")) {
             "BJ"
         }
         elseif ($input.StartsWith("5") -or $input.StartsWith("6") -or $input.StartsWith("9")) {
@@ -81,7 +81,7 @@ function Resolve-StockCode {
     if ($input -match '^US[:_-]?([A-Z][A-Z0-9.-]{0,19})$') {
         return "US$($Matches[1])"
     }
-    throw "Invalid stock code format; unified codes such as SZ000034, SH600519, BJ430047, HK00700, and USAAPL are supported"
+    throw "Invalid stock code format; unified codes such as SZ000034, SH600519, BJ920047, HK00700, and USAAPL are supported"
 }
 
 function Get-MarketFromCode {

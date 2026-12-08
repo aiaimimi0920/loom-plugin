@@ -130,10 +130,8 @@ function ConvertTo-BraveImageCandidate {
     }
     $properties = Get-PropertyValue -Value $Result -Name "properties"
     $thumbnail = Get-PropertyValue -Value $Result -Name "thumbnail"
-    $imageUrl = ConvertTo-HttpUrl (Get-PropertyValue -Value $Result -Name "url")
-    if ($null -eq $imageUrl) {
-        $imageUrl = ConvertTo-HttpUrl (Get-PropertyValue -Value $properties -Name "url")
-    }
+    # Brave's top-level URL identifies the source page, not downloadable image bytes.
+    $imageUrl = ConvertTo-HttpUrl (Get-PropertyValue -Value $properties -Name "url")
     $thumbnailUrl = ConvertTo-HttpUrl (Get-PropertyValue -Value $thumbnail -Name "src")
     if ($null -eq $imageUrl) {
         $imageUrl = $thumbnailUrl
@@ -143,7 +141,7 @@ function ConvertTo-BraveImageCandidate {
     }
 
     $titleValue = Get-PropertyValue -Value $Result -Name "title"
-    $sourcePageUrl = ConvertTo-HttpUrl (Get-PropertyValue -Value $Result -Name "source")
+    $sourcePageUrl = ConvertTo-HttpUrl (Get-PropertyValue -Value $Result -Name "url")
     return [ordered]@{
         imageUrl = $imageUrl
         thumbnailUrl = $thumbnailUrl
@@ -213,6 +211,7 @@ function Invoke-BraveImageSearch {
     Add-Type -AssemblyName System.Net.Http
     $handler = [System.Net.Http.HttpClientHandler]::new()
     $handler.UseProxy = $false
+    $handler.AllowAutoRedirect = $false
     $handler.AutomaticDecompression =
         [System.Net.DecompressionMethods]::GZip -bor [System.Net.DecompressionMethods]::Deflate
     $client = [System.Net.Http.HttpClient]::new($handler)
@@ -230,7 +229,14 @@ function Invoke-BraveImageSearch {
         ).GetAwaiter().GetResult()
         try {
             if (-not $response.IsSuccessStatusCode) {
-                throw "Brave image search returned HTTP $([int]$response.StatusCode)"
+                $status = [int]$response.StatusCode
+                switch ($status) {
+                    { $_ -ge 300 -and $_ -lt 400 } { throw "Brave image search returned an unexpected redirect" }
+                    401 { throw "Brave rejected the Brave API Key. Check the key in Loom's MCP settings." }
+                    403 { throw "Brave denied access. Check that the Brave API Key can use Image Search." }
+                    429 { throw "Brave image search rate limit reached. Try again later." }
+                    default { throw "Brave image search returned HTTP $status" }
+                }
             }
             if ($response.Content.Headers.ContentLength -and
                 [long]$response.Content.Headers.ContentLength -gt $script:MaximumResponseBytes) {
@@ -405,7 +411,7 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
                 Write-JsonRpcResult -Id $id -Result ([ordered]@{
                     protocolVersion = "2024-11-05"
                     capabilities = [ordered]@{ tools = [ordered]@{ listChanged = $false } }
-                    serverInfo = [ordered]@{ name = "neuro-image-search-mcp"; version = "1.0.0" }
+                    serverInfo = [ordered]@{ name = "neuro-image-search-mcp"; version = "0.1.1" }
                 })
             }
             "tools/list" {

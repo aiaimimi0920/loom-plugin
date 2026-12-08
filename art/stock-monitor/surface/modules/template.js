@@ -1,4 +1,33 @@
 // Static stylesheet, DOM markup and metric definitions.
+const localStyleSource = [
+    "*{box-sizing:border-box}",
+    ".stock-shell{display:flex;flex-direction:column;background:#06080d;color:#f7f8ef;font-size:12px}",
+    ".stock-header,.stock-controls,.quote-summary,.stock-footer{display:flex;flex-direction:column;padding:4px;gap:4px}",
+    "button,input{padding:3px;background:#111720;color:#f7f8ef}",
+    ".is-active{background:#d9ff38;color:#11150a}",
+    ".stock-intervals,.stock-views{display:grid;grid-template-columns:repeat(4,1fr);gap:3px}",
+    ".stock-periods{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}",
+    ".quote-price{font-size:26px;font-weight:700}",
+    ".stock-chart{width:100%;height:180px}",
+    ".chart-legend,.book-bar{display:flex;flex-direction:row;gap:4px}",
+    ".chart-tip,.book-board,.is-hidden{display:none}",
+    ".is-visible{display:flex;flex-direction:column}",
+    ".market-grid,.tape-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}",
+    ".book-columns,.favorites-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:4px}",
+    ".book-row{display:grid;grid-template-columns:repeat(3,1fr)}",
+    ".book-bar{height:4px}",
+    ".history-row{display:grid;grid-template-columns:repeat(6,1fr);gap:3px}",
+].join("\n");
+const localMarkup = () => markup
+    .replace(" inputmode=\"text\" maxlength=\"22\"", "")
+    .replace('<canvas class="chart-overlay" data-ref="overlay" aria-hidden="true"></canvas>', "")
+    .replace('<div class="stock-controls">', '<div class="stock-views" aria-label="View">' +
+        VIEW_IDS.map((view, index) => '<button class="stock-view" type="button" data-view-value="' +
+            view + '">' + ["Full", "Chart", "Order Book", "Watchlist"][index] + '</button>').join("") +
+        '</div><div class="stock-controls" data-ref="controls">')
+    .replace('<section class="quote-board">', '<section class="quote-board" data-ref="quoteBoard">')
+    .replace('<footer class="stock-footer">', '<footer class="stock-footer" data-ref="footer">');
+
 const styleSource = [
     ":root{color-scheme:dark}",
     "html,body{background:transparent}",

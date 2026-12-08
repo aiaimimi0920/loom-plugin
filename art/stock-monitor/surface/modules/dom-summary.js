@@ -51,11 +51,12 @@ const writeHistoryRow = (row, cells, className) => {
 
 const updateHistoryTable = (history, state, palette) => {
     if (!refs.historyRows) return;
-    const rows = history.slice(-8).reverse();
-    const hostRows = ensureChildren(refs.historyRows, HISTORY_ROW_COUNT, buildHistoryRow);
+    const limit = localArt ? 4 : 8;
+    const rows = history.slice(-limit).reverse();
+    const hostRows = ensureChildren(refs.historyRows, localArt ? rows.length + 1 : HISTORY_ROW_COUNT, buildHistoryRow);
     writeHistoryRow(hostRows[0], HISTORY_HEAD_CELLS, "is-head");
     const intraday = isIntradayPeriod(periodOf(state));
-    for (let index = 1; index < HISTORY_ROW_COUNT; index += 1) {
+    for (let index = 1; index < hostRows.length; index += 1) {
         const value = rows[index - 1];
         if (value === undefined) {
             writeHistoryRow(hostRows[index], HISTORY_EMPTY_CELLS, "is-empty");
@@ -74,7 +75,7 @@ const updateHistoryTable = (history, state, palette) => {
             { text: formatVolume(row.volume) }
         ], "");
     }
-    writeText(refs.historyTitle, periodLabelOf(state) + " · Last 8 rows");
+    writeText(refs.historyTitle, periodLabelOf(state) + " · Last " + limit + " rows");
     writeText(refs.historyMeta, history.length + " rows");
 };
 

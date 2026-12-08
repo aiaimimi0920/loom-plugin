@@ -131,7 +131,7 @@ async function parseBoundedJsonResponse(response, providerLabel, maximumBytes = 
   }
 }
 
-async function fetchJson(url, timeoutMillis = REQUEST_TIMEOUT_MILLIS, extraHeaders = {}, providerLabel = "Eastmoney") {
+async function fetchBounded(url, timeoutMillis, extraHeaders, providerLabel, read) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMillis);
   try {
@@ -144,10 +144,21 @@ async function fetchJson(url, timeoutMillis = REQUEST_TIMEOUT_MILLIS, extraHeade
       signal: controller.signal,
     });
     if (!response.ok) throw new Error(`${providerLabel} HTTP ${response.status}`);
-    return await parseBoundedJsonResponse(response, providerLabel);
+    return await read(response, providerLabel);
   } finally {
     clearTimeout(timeout);
   }
+}
+
+function fetchJson(url, timeoutMillis = REQUEST_TIMEOUT_MILLIS, extraHeaders = {}, providerLabel = "Eastmoney") {
+  return fetchBounded(url, timeoutMillis, extraHeaders, providerLabel, parseBoundedJsonResponse);
+}
+
+function fetchTencentQuoteText(url) {
+  return fetchBounded(url, REQUEST_TIMEOUT_MILLIS, { Referer: "https://gu.qq.com/" }, "Tencent", async (response, label) => {
+    const body = await readBoundedResponseBody(response, label, 256 * 1024);
+    return new TextDecoder("gb18030", { fatal: true }).decode(body.bytes());
+  });
 }
 
 async function fetchFromHosts(url, hosts) {
@@ -184,5 +195,6 @@ module.exports = Object.freeze({
   readBoundedResponseBody,
   parseBoundedJsonResponse,
   fetchJson,
+  fetchTencentQuoteText,
   fetchFromHosts,
 });

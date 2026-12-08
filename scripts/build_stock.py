@@ -54,6 +54,29 @@ def add_node(mcp, node):
     (runtime / "stock-api.cdx.json").write_text(json.dumps(sbom, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
+def check_local_art_source(art, source):
+    entry = source["entry"]
+    descriptor = load(art / (entry + ".sources.json"))
+    modules = descriptor["sourceFiles"]
+    if (source["sdkVersion"] != "otter.art.v1" or descriptor["schemaVersion"] != 1
+            or not 1 <= len(modules) <= 32 or len(set([*modules, entry])) != len(modules) + 1):
+        fail("Invalid Stock Monitor Local Art source descriptor")
+    data = bytearray(b'(() => {\n"use strict";\n')
+    for name in [*modules, entry]:
+        target = (art / name).resolve()
+        if art not in target.parents or target.suffix != ".js" or target.stat().st_size > 1024 * 1024:
+            fail("Invalid Stock Monitor Local Art source path")
+        data.extend(target.read_bytes())
+        data.extend(b"\n;\n")
+        if len(data) > 1024 * 1024:
+            fail("Stock Monitor Local Art source exceeds 1 MiB")
+    data.extend(b"\n})();\n")
+    data.decode("utf-8")
+    if (len(data) > 1024 * 1024 or b"\0" in data
+            or hashlib.sha256(data).hexdigest() != source["sourceDigest"]):
+        fail("Stock Monitor Local Art source digest mismatch")
+
+
 def check_manifests(art, mcp):
     a = load(art / "manifest.json")
     m = load(mcp / "mcp.server.json")
@@ -67,6 +90,9 @@ def check_manifests(art, mcp):
         fail("Stock Monitor requires a different stock-api version")
     if load(art / "art.runtime.json")["protocolVersion"] != "loom.art.runtime.v1":
         fail("Unexpected Art runtime protocol")
+    check_local_art_source(art, a["metadata"]["otterExecution"])
+    if m["entry"] != {"command": "runtime/stock-api-entry.js", "args": []}:
+        fail("Stock API must use the direct JavaScript entry with bundled Node")
     entries = [m["entry"], *m["entry"].get("platforms", {}).values()]
     for entry in entries:
         target = (mcp / entry["command"]).resolve()
