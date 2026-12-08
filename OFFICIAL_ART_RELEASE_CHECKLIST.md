@@ -52,7 +52,7 @@
 - [x] Otter 提供显式 `--case ab-compare-foreground` 手测入口。它不注入输入、不关闭比较窗口的捕获保护；操作者在合成 Pin 实选菜单，左右拖动后各释放一次，入口验证同一比较窗口复用两份正式像素及仅一次 Loom 执行。提供该入口后，Otter 测试 EXE SHA-256 `54ebd3428265dfadad71dbcb2a06299fa199a6f1cd1c400d587021b5ff3cc106` 重跑原生拖动组件回归和原样签名实包 `--case ab-compare`，均通过。前台入口已编译，尚未实点验收。
 - [x] AssetLibrary 的目录和详情只在审核记录同时匹配资源 UUID、完整 Art ID 和 ZIP SHA-256 时返回 `official: true`。Loom 不再把包内声明的 `publisherId` 与 `signed` 当作官方标识，仍独立验签。商店和分发 10 项、Loom 桌面定向 21 项通过；用新版隔离 Worker 重跑原样测试签名六包，六个安装及压缩、色彩迁移、A/B 执行通过。正式目录审核记录仍为空，待发布负责人对六个正式签名包审批。
 - [x] Loom 商店使用 `publication.id` 区分同一 Art 的不同发布，用发布者限定 ID 显示安装状态。Chromium 定向回归验证仅显示官方时不会换成未审核的发布，其他发布者的同名已装包不挡安装按钮，一键安装发送审核发布的 ID 和 ZIP SHA-256。该浏览器用例使用合成 daemon 响应，不是线上安装。
-- [ ] 将经过独立核验的正式 `neuro.official` 公钥写入 Loom 发布提交，用该提交产生的 `loom-plugin trust official-pin` 核对构建公钥。发布负责人已确认该公钥，候选源码已经登记，尚需核对发布构建。禁止使用本地隔离夹具的测试密钥代替。
+- [x] 发布负责人已独立核对正式 `neuro.official` 公钥，Loom 候选提交 `9408ed80cb9bf37b4d8efbd9324870439e6d246e` 已登记；同源 SDK 的 `loom-plugin trust official-pin` 输出与候选公钥和指纹一致。拒绝用本地隔离夹具的测试密钥代替。此项不代表 Loom 桌面正式版已发行。
   - 2026-12-08 只读对账：AssetLibrary 的生产部署入口是 SpringBok；平台部署凭据不用于 Art 包签名。在 `AssetLibrary` 和 `aikey` 未找到可核验的正式发布者公钥或已授权的签名入口；Loom 内置登记仍为 `null`。另未查到可用于验收的 Brave Image Search 或 Photoroom 项目凭据。未复制、输出或使用任何凭据。
   - 另核实本机既有翻译能力包和当前用户信任目录：`neuro-official-capability-2` 签过已装翻译包，但 Loom CI 也会用同一个 ID 现场生成不同的测试密钥；本机信任目录另有 `loom-release-20260825`。两个 ID 均未在 `AssetLibrary` 或 `aikey` 找到 Art 发布授权或签名服务记录。本机信任不等于面向全部新用户的发布信任，未将它们写入发行公钥配置。
 - [x] 2026-12-08 经用户授权，使用发行 SDK 生成首把 Art 签名密钥 `neuro-official-art-20261208-v1`。公钥原始 32 字节的 SHA-256 为 `c9bd55fc6cc35435c3edda68d8c550ed4a050d014a4069d688ea93c1382dd537`。私钥只在本机 Windows 用户的 ACL 限制目录以 DPAPI 密文保管，已做解密回读；签名用的临时明文文件已回收，未进入仓库、工件或 SpringBok。尚无独立备份或托管接管；正式信任配置需发布负责人确认该公钥后再登记。
@@ -61,5 +61,6 @@
   - 2026-12-08 线上只读探测：AssetLibrary 报告 `0.4.21`，现有分发可用，但新 Process 专用下载路由返回 `404`。SpringBok 管理站返回 Cloudflare Access 登录页，未创建更新任务、执行 `0017` 或写 R2；不能从线上旧版本直接完成这批依赖分发。
   - 同日已验证 SpringBok 独立部署 API 可访问原 AssetLibrary 实例并允许更新，管理站登录页不再是部署阻塞。仍需经审查且远端可获取的固定发布提交；部署凭据不用于私有 R2 对象写入，也不代替商店发布账号或独立审核。
   - 发布负责人确认本批使用现有 `/v1/loom/publish` 直接发布流程。该入口仍需真实 AssetLibrary 登录、ZIP 格式校验、摘要校验和幂等键；不改普通工作台的独立审核规则。官方标识另按获准发布的资源 UUID、完整 Art ID 和 ZIP 摘要登记。
+  - AssetLibrary `0.4.22` 候选 `ff05b071bd7fbbf9e0ee61c10a35969f9db8b3c0` 本地 452 项通过、1 项跳过；精确提交 CI `47974303836` 的 `verify` 和 `secret_scan` 成功。SpringBok 已生成原实例更新计划并核对原配置，未提交。当前 Wrangler 会话读取该私有 R2 对象返回 `403`；Loom 使用正式公钥进行生产读回，在首个 Process 工件得到 `HTTP 404 asset_library_framework_unavailable`。先通过获准入口写入五份专用工件，再重新生成计划并提交，完成公开读回后才上架。
 
 当前本地验证：插件 Python 回归 15 项、股票 MCP Node 回归 13 项、Loom `loom_mcp` Nextest 70 项通过；另显式运行 1 项需股票实包的 Windows 长路径回归（`ffe8f3b1-47a5-4958-93e0-91207b5e27b5`）。股票实包原生 QuickJS 回归 `937eabf1-85c6-4f2b-bb0d-047553161f5e` 通过，服务响应仍是夹具。2026-12-07 从新构建的未签名 `stock-api.zip` 解压并启动内置 Node，经真实 MCP stdio 验证 `BJ920047` 的腾讯单笔报价、`BJ920123` 与深市、港股、美股的同批返回、提供方观察时间及旧代码拒绝。2026-12-08 从线上读回：基础目录 `200`，依赖候选查询、Process 框架和股票 MCP 的专用下载均为 `404`。正式签名和新账号线上安装不可视为已完成。
