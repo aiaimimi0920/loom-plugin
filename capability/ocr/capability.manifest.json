@@ -36,6 +36,7 @@
   },
   "activationEvents": [
     "onCommand:neuro.official/ocr.recognize-selected-unit",
+    "onCommand:neuro.official/ocr.recognize-without-copy",
     "onCommand:neuro.official/ocr.scan-codes",
     "onOverlay:neuro.official/ocr.result.v1",
     "onOverlay:neuro.official/ocr.codes.v1"
@@ -56,6 +57,22 @@
           "hook.unit.attachments.read",
           "hook.unit.attachments.write",
           "hook.clipboard.write",
+          "hook.notice.show"
+        ]
+      },
+      {
+        "id": "neuro.official/ocr.recognize-without-copy",
+        "title": "Recognize without copying",
+        "description": "Refresh the text and code overlays for review without writing to the clipboard.",
+        "inputSchema": "schemas/recognize-input.v1.schema.json",
+        "when": "unit.kind == 'sticker' && unit.hasImage",
+        "requiresUserGesture": true,
+        "cancellable": true,
+        "timeoutMs": 60000,
+        "permissions": [
+          "hook.unit.image.read",
+          "hook.unit.attachments.read",
+          "hook.unit.attachments.write",
           "hook.notice.show"
         ]
       },
@@ -196,6 +213,18 @@
           "groupId": "neuro.official/ocr.menu",
           "groupTitle": "OCR",
           "disabledTitle": "Shift+Click to select OCR text blocks first"
+        }
+      },
+      {
+        "id": "neuro.official/ocr.menu.recognize-without-copy",
+        "command": "neuro.official/ocr.recognize-without-copy",
+        "title": "Recognize without copying",
+        "when": "unit.kind == 'sticker' && unit.hasImage",
+        "placement": "hook.unit.toolbar",
+        "order": 10,
+        "payload": {
+          "groupId": "neuro.official/ocr.menu",
+          "groupTitle": "OCR"
         }
       }
     ],

@@ -1,5 +1,5 @@
 use std::fs;
-use std::io::{Cursor, Read};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use ort::session::builder::SessionBuilder;
@@ -9,6 +9,7 @@ mod confidence;
 mod ctc_decode;
 mod ctc_recognizer;
 mod geometry;
+mod input;
 mod line_fragment_merge;
 #[cfg(test)]
 mod line_fragment_merge_tests;
@@ -24,6 +25,7 @@ mod types;
 
 use colors::estimate_text_and_background_color;
 use geometry::{block_bounds, estimate_line_geometry};
+pub use input::OcrInput;
 use list_marker_recovery::recover_leading_list_markers;
 use ocr_core::AlignedOcrCore;
 pub use quality::{evaluate_quality, GoldenBlock, GoldenFixture, OcrQualityMetrics};
@@ -50,9 +52,6 @@ pub const REQUIRED_RAPID_OCR_V4_MODELS: &[&str] = &[
     "ch_PP-OCRv4_rec_infer.onnx",
 ];
 const OPTIONAL_RAPID_OCR_V5_RECOGNITION_MODEL: &str = "ch_PP-OCRv5_rec_mobile_infer.onnx";
-const MAX_ENCODED_IMAGE_BYTES: usize = 128 * 1024 * 1024;
-const MAX_IMAGE_DIMENSION: u32 = 16_384;
-const MAX_IMAGE_ALLOCATION_BYTES: u64 = 256 * 1024 * 1024;
 const MAX_MODEL_BYTES: u64 = 128 * 1024 * 1024;
 
 #[derive(Debug, thiserror::Error)]
@@ -183,19 +182,29 @@ impl OcrEngine {
         quality_mode: OcrQualityMode,
         requested_region: Option<OcrRegion>,
     ) -> OcrResult<OcrDetectResult> {
-        let image = decode_image(image_data)?;
-        let source_width = image.width();
-        let source_height = image.height();
-        let region = requested_region
-            .map(|value| region::validate(value, source_width, source_height))
-            .transpose()?;
-        let image = match region {
-            Some(value) => image.crop_imm(value.left, value.top, value.width, value.height),
-            None => image,
-        };
-        let width = image.width();
-        let height = image.height();
-        let image_buffer = image.to_rgb8();
+        self.detect_input(
+            OcrInput::decode(image_data, requested_region)?,
+            detect_angle,
+            quality_mode,
+        )
+    }
+
+    /// Materialize the same primary sessions the first upright request would use.
+    /// Production inference remains lazy; offline diagnostics time this stage separately.
+    pub fn prepare(&mut self) -> OcrResult<()> {
+        self.session().map(|_| ())
+    }
+
+    pub fn detect_input(
+        &mut self,
+        input: OcrInput,
+        detect_angle: bool,
+        quality_mode: OcrQualityMode,
+    ) -> OcrResult<OcrDetectResult> {
+        let source_width = input.source().width();
+        let source_height = input.source().height();
+        let (image_buffer, region) = input.into_region();
+        let (width, height) = image_buffer.dimensions();
         let result = self
             .session()?
             .detect(&image_buffer, detect_angle, quality_mode)?;
@@ -272,7 +281,7 @@ impl OcrEngine {
 
             self.core = Some(AlignedOcrCore::from_models(
                 det_model.as_ref(),
-                cls_model.as_ref(),
+                cls_model,
                 rec_model.as_ref(),
                 fallback_rec_model,
                 build_session,
@@ -376,30 +385,14 @@ fn initialize_onnx_runtime(model_root: &Path) -> OcrResult<()> {
         .map_err(|error| OcrError::Init(error.to_string()))
 }
 
-fn decode_image(image_data: &[u8]) -> OcrResult<image::DynamicImage> {
-    if image_data.is_empty() || image_data.len() > MAX_ENCODED_IMAGE_BYTES {
-        return Err(OcrError::InvalidImage(
-            "encoded image size is outside the supported range".to_owned(),
-        ));
-    }
-    let mut limits = image::Limits::default();
-    limits.max_image_width = Some(MAX_IMAGE_DIMENSION);
-    limits.max_image_height = Some(MAX_IMAGE_DIMENSION);
-    limits.max_alloc = Some(MAX_IMAGE_ALLOCATION_BYTES);
-    let mut reader = image::ImageReader::new(Cursor::new(image_data))
-        .with_guessed_format()
-        .map_err(|error| OcrError::InvalidImage(error.to_string()))?;
-    reader.limits(limits);
-    reader
-        .decode()
-        .map_err(|error| OcrError::InvalidImage(error.to_string()))
-}
-
 fn build_session(builder: SessionBuilder) -> Result<SessionBuilder, ort::Error> {
     let num_thread = ocr_thread_count();
     Ok(builder
         .with_inter_threads(1)?
         .with_intra_threads(num_thread)?
+        // Detection and recognition run in sequence. Do not have the idle
+        // session's thread pool compete with the next session on the same cores.
+        .with_intra_op_spinning(false)?
         .with_optimization_level(ort::session::builder::GraphOptimizationLevel::Level3)?)
 }
 
@@ -483,6 +476,18 @@ mod tests {
         let result = engine
             .detect_image_bytes(OCR_TEST_IMAGE, false)
             .expect("run OCR on fixture image");
+
+        assert!(!engine.core.as_ref().unwrap().angle_loaded());
+        let rotated = engine
+            .detect_image_bytes(OCR_TEST_IMAGE, true)
+            .expect("angle request");
+        assert!(engine.core.as_ref().unwrap().angle_loaded());
+        assert!(!rotated.full_text.trim().is_empty());
+        let upright = engine.detect_image_bytes(OCR_TEST_IMAGE, false).unwrap();
+        assert!(
+            upright == result,
+            "repeat inference changed text, geometry or confidence"
+        );
 
         assert_eq!(result.width, fixture.width());
         assert_eq!(result.height, fixture.height());

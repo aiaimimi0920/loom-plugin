@@ -57,8 +57,9 @@ class ExamplePackages(unittest.TestCase):
             comparison = manifests["image-ab-compare"]
             capabilities = comparison["metadata"]["capabilities"]
             self.assertEqual(capabilities["preview"], "image-wipe")
-            self.assertEqual(capabilities["imageWipeOutputs"],
-                             [port["name"] for port in comparison["outputs"]])
+            self.assertNotIn("imageWipeOutputs", capabilities)
+            self.assertEqual(capabilities["imageWipeInputs"], ["input", "reference"])
+            self.assertEqual([port["name"] for port in comparison["outputs"]], ["output"])
             self.assertEqual([port["name"] for port in comparison["inputs"]], ["input", "reference"])
             self.assertNotIn("mcpServers", comparison["metadata"]["dependencies"])
 

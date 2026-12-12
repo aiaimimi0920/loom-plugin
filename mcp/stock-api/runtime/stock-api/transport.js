@@ -90,17 +90,26 @@ class BoundedResponseBuffer {
   }
 }
 
+async function cancelRejectedBody(streamOrReader) {
+  try {
+    await streamOrReader?.cancel();
+  } catch {
+    // Cleanup is best-effort; keep the original HTTP, size or read error.
+  }
+}
+
 async function readBoundedResponseBody(response, providerLabel, maximumBytes = MAX_RESPONSE_BYTES) {
   const rawDeclaredLength = response.headers.get("content-length");
   const declaredLength = rawDeclaredLength === null ? Number.NaN : Number(rawDeclaredLength);
   if (Number.isFinite(declaredLength) && declaredLength > maximumBytes) {
+    await cancelRejectedBody(response.body);
     throw new Error(`${providerLabel} response exceeds ${maximumBytes} bytes`);
   }
   if (!response.body) throw new Error(`${providerLabel} returned an empty response body`);
 
   const reader = response.body.getReader();
-  const accumulator = new BoundedResponseBuffer(maximumBytes, declaredLength);
   try {
+    const accumulator = new BoundedResponseBuffer(maximumBytes, declaredLength);
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
@@ -108,11 +117,7 @@ async function readBoundedResponseBody(response, providerLabel, maximumBytes = M
     }
     return accumulator;
   } catch (error) {
-    try {
-      await reader.cancel();
-    } catch {
-      // Preserve the read/size failure when provider cancellation also fails.
-    }
+    await cancelRejectedBody(reader);
     if (error instanceof RangeError) {
       throw new Error(`${providerLabel} response exceeds ${maximumBytes} bytes`);
     }
@@ -143,7 +148,10 @@ async function fetchBounded(url, timeoutMillis, extraHeaders, providerLabel, rea
       },
       signal: controller.signal,
     });
-    if (!response.ok) throw new Error(`${providerLabel} HTTP ${response.status}`);
+    if (!response.ok) {
+      await cancelRejectedBody(response.body);
+      throw new Error(`${providerLabel} HTTP ${response.status}`);
+    }
     return await read(response, providerLabel);
   } finally {
     clearTimeout(timeout);

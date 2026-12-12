@@ -48,7 +48,7 @@ python scripts/build_examples.py --output out/optional-examples
 
 背景去除使用 Photoroom。用户需在 Loom 的 Art 管理中绑定自己的 `Photoroom API Key`，然后在 Otter 连接待处理图片。运行会把该图片发送至 Photoroom，并返回透明 PNG；不接受外部图片网址或任意本地路径，也没有离线去白色的回退。
 
-图片 A/B 对比不需要密钥。连接 Image A 和 Image B，运行节点后右键节点，选择「查看 A/B 对比」。拖动对比窗口的分割线只重绘已返回的两张图，不会重跑节点。需要支持 `image-wipe` 的 Otter 和支持命名图像文件输出的 Loom。
+图片 A/B 对比不需要密钥。连接 Image A 和 Image B 后，Art 钉图同时显示横线和竖线。拖横线看上下对比，竖线自动贴右边；拖竖线看左右对比，横线自动贴下边。不用右键切换。正式 `output` 仍是一张固定左右各半的 PNG，拖动只改变预览，不会重跑节点。需要支持双分割线预览的 Otter 和支持命名图像文件输出的 Loom。
 
 仓库维护源码和构建工具；生成的 ZIP、SHA-256、下载的运行时及发布私钥均不进入 Git。插件产物经验证后单独交付商店，不随 Loom 桌面版发包。源码中的 PowerShell 统一为 UTF-8 无 BOM；打包阶段负责 Windows PowerShell 5.1 所需的运行时编码。
 

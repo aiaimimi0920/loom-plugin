@@ -9,9 +9,28 @@ fn official_manifest_declares_the_complete_ocr_surface() {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../capability.manifest.json");
     let manifest = parse_capability_manifest(&fs::read(manifest_path).unwrap()).unwrap();
     assert_eq!(manifest.qualified_id(), "neuro.official/ocr");
-    assert_eq!(manifest.contributes.commands.len(), 8);
+    assert_eq!(manifest.contributes.commands.len(), 9);
     assert_eq!(manifest.contributes.shortcuts.len(), 2);
-    assert_eq!(manifest.contributes.menus.len(), 3);
+    assert_eq!(manifest.contributes.menus.len(), 4);
+    let review = manifest
+        .contributes
+        .commands
+        .iter()
+        .find(|cmd| cmd.id == crate::commands::REVIEW_COMMAND)
+        .unwrap();
+    assert!(review
+        .permissions
+        .iter()
+        .any(|p| p == "hook.unit.image.read"));
+    assert!(!review
+        .permissions
+        .iter()
+        .any(|p| p == "hook.clipboard.write"));
+    assert!(manifest
+        .contributes
+        .menus
+        .iter()
+        .any(|item| item.command.as_deref() == Some(crate::commands::REVIEW_COMMAND)));
     assert_eq!(
         manifest.contributes.menus[0].id,
         "neuro.official/ocr.menu.copy-full-text"

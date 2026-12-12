@@ -16,6 +16,7 @@ const {
   MAX_IN_FLIGHT_REQUESTS,
 } = require("./stock-api/constants.js");
 const { runWrapperServer } = require("./stock-api/server.js");
+const { fetchJson } = require("./stock-api/transport.js");
 const { getDelimitedParams } = require("./vendor/stock-api/dist/stocks/shared/provider.js");
 
 function responseFromChunks(chunks, declaredLength = null) {
@@ -146,10 +147,25 @@ test("provider stream read failures cancel and release the reader", async () => 
 
 test("declared body over the cap is rejected before a reader is acquired", async () => {
   const response = responseFromChunks([], String(MAX_RESPONSE_BYTES + 1));
+  let cancelled = 0;
+  response.body.getReader = () => assert.fail("oversized response must not be read");
+  response.body.cancel = async () => { cancelled++; };
   await assert.rejects(
     readBoundedResponseBody(response, "fixture"),
     new RegExp(`fixture response exceeds ${MAX_RESPONSE_BYTES} bytes`),
   );
+  assert.equal(cancelled, 1);
+});
+
+test("HTTP failure cancels an unread stream without masking the provider status", async (t) => {
+  let cancelled = 0;
+  const body = new ReadableStream({
+    cancel() { cancelled++; throw new Error("provider cleanup failed"); },
+  });
+  t.mock.method(globalThis, "fetch", async () => new Response(body, { status: 503 }));
+  await assert.rejects(fetchJson("https://fixture.invalid", 1000, {}, "fixture"), /fixture HTTP 503/);
+  assert.equal(cancelled, 1);
+  assert.equal(body.locked, false);
 });
 
 test("invalid JSON keeps the provider-specific error contract", async () => {
