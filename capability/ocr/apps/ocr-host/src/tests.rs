@@ -33,10 +33,39 @@ fn attachment_scene_preserves_source_geometry_and_each_region_background() {
 
 #[test]
 fn ocr_keeps_text_path_when_code_decoder_fails() {
-    let scan = commands::best_effort_code_scan(b"not-an-image", 320, 180);
+    let scan = commands::best_effort_code_scan(crate::code_scan::decode(b"not-an-image"), 320, 180);
     assert_eq!(scan.width, 320);
     assert_eq!(scan.height, 180);
     assert!(scan.results.is_empty());
+}
+
+#[test]
+fn review_recognition_has_the_same_attachment_but_no_clipboard_effect() {
+    let run = |cmd| {
+        commands::recognition_effects(
+            cmd,
+            &[],
+            fixture_result(),
+            CodeScanResult {
+                width: 100,
+                height: 100,
+                results: vec![],
+            },
+        )
+    };
+    let copy = run("neuro.official/ocr.recognize-selected-unit");
+    let review = run(commands::REVIEW_COMMAND);
+    assert_eq!(
+        effect_types(&copy),
+        ["attachment.upsert", "clipboard.writeText", "notice.show"]
+    );
+    assert_eq!(effect_types(&review), ["attachment.upsert", "notice.show"]);
+    assert_eq!(
+        copy["effects"][1]["payload"]["text"],
+        fixture_result().full_text
+    );
+    assert_eq!(review["effects"][0], copy["effects"][0]);
+    assert_eq!(review["output"]["blockCount"], 2);
 }
 
 #[test]

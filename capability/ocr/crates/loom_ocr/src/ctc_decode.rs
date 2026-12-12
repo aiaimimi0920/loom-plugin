@@ -105,8 +105,7 @@ pub(crate) fn decode_ctc(
 
     line.recovered_symbol_count +=
         split_repeated_punctuation_symbols(&choices, keys, &mut line.symbols);
-    let primary_symbols = line.symbols.clone();
-    let punctuation = recover_punctuation_symbols(&choices, keys, &primary_symbols);
+    let punctuation = recover_punctuation_symbols(&choices, keys, &line.symbols);
     line.recovered_symbol_count += punctuation.len();
     line.symbols.extend(punctuation);
     let spaces = recover_spaces(&choices, keys, &line.symbols);

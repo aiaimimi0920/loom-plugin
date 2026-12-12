@@ -51,6 +51,10 @@ pub struct CodeScanResult {
 pub fn decode(image_bytes: &[u8]) -> Result<CodeScanResult, String> {
     let image = load_from_memory(image_bytes)
         .map_err(|error| format!("Code image could not be decoded: {error}"))?;
+    scan(&image)
+}
+
+pub fn scan(image: &image::DynamicImage) -> Result<CodeScanResult, String> {
     let width = image.width();
     let height = image.height();
     let pixels = u64::from(width)

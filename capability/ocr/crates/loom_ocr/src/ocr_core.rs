@@ -37,30 +37,74 @@ pub(crate) struct RawOcrBlock {
 pub(crate) struct AlignedOcrCore {
     detector: DbNet,
     angle: AngleNet,
+    pending_angle: Option<(Vec<u8>, SessionBuilderFn)>,
     recognition: RecognitionRescue,
 }
 
 impl AlignedOcrCore {
     pub(crate) fn from_models(
         det_model: &[u8],
-        cls_model: &[u8],
+        cls_model: Vec<u8>,
         rec_model: &[u8],
         fallback_rec_model: Option<Vec<u8>>,
         builder_fn: SessionBuilderFn,
     ) -> OcrResult<Self> {
-        let mut detector = DbNet::new();
-        detector
-            .init_model_from_memory(det_model, 0, Some(builder_fn))
-            .map_err(|error| OcrError::Init(error.to_string()))?;
-        let mut angle = AngleNet::new();
-        angle
-            .init_model_from_memory(cls_model, 0, Some(builder_fn))
-            .map_err(|error| OcrError::Init(error.to_string()))?;
+        let load_detector = || {
+            let mut net = DbNet::new();
+            net.init_model_from_memory(det_model, 0, Some(builder_fn))
+                .map_err(|error| OcrError::Init(error.to_string()))?;
+            Ok::<_, OcrError>(net)
+        };
+        let load_recognition = || RecognitionRescue::new(rec_model, fallback_rec_model, builder_fn);
+        // Only overlap the two independent CPU session constructors. Both use
+        // the same pre-read bytes, and no worker survives a failed initialization.
+        let (detector, recognition) = if crate::ocr_thread_count() > 1 {
+            std::thread::scope(|scope| {
+                let worker = std::thread::Builder::new()
+                    .name("ocr-init-detector".into())
+                    .spawn_scoped(scope, load_detector);
+                let worker = match worker {
+                    Ok(worker) => worker,
+                    Err(error) => {
+                        // A helper is optional: thread creation failed before
+                        // either constructor ran, so the serial path is safe.
+                        eprintln!("OCR using serial initialization: {error}");
+                        return Ok((load_detector()?, load_recognition()?));
+                    }
+                };
+                let recognition = load_recognition();
+                let detector = worker
+                    .join()
+                    .map_err(|_| OcrError::Init("detector initialization panicked".into()))??;
+                Ok::<_, OcrError>((detector, recognition?))
+            })?
+        } else {
+            (load_detector()?, load_recognition()?)
+        };
         Ok(Self {
             detector,
-            angle,
-            recognition: RecognitionRescue::new(rec_model, fallback_rec_model, builder_fn)?,
+            angle: AngleNet::new(),
+            // Upright Otter screenshots never need a classifier session/thread pool.
+            // Keep the original bounded bytes rather than reading a changed file later.
+            pending_angle: Some((cls_model, builder_fn)),
+            recognition,
         })
+    }
+
+    #[cfg(test)]
+    pub(crate) fn angle_loaded(&self) -> bool {
+        self.pending_angle.is_none()
+    }
+
+    fn prepare_angle(&mut self) -> OcrResult<()> {
+        if let Some((bytes, builder)) = &self.pending_angle {
+            let mut net = AngleNet::new();
+            net.init_model_from_memory(bytes, 0, Some(*builder))
+                .map_err(|error| OcrError::Init(error.to_string()))?;
+            self.angle = net;
+            self.pending_angle = None;
+        }
+        Ok(())
     }
 
     pub(crate) fn detect(
@@ -92,6 +136,9 @@ impl AlignedOcrCore {
         boxes.truncate(MAX_TEXT_BOXES);
 
         let part_images = OcrUtils::get_part_images(&padded, &boxes);
+        if detect_angle && !part_images.is_empty() {
+            self.prepare_angle()?;
+        }
         let angles = self
             .angle
             .get_angles(&part_images, detect_angle, false)
