@@ -20,6 +20,7 @@ const tickChannelEnabled = () => tickDisabledUntil === 0 || Date.now() >= tickDi
 
 const emitAction = (nodeId, eventName, action, eventClass, payload) => {
     if (disposed || suspended || !snapshotValue) return false;
+    if (localArt) return emitLocalAction(action, payload);
     const isTickAction = action === TICK_ACTION;
     const isNetworkAction = action !== INTERVAL_COMMIT_ACTION && !isTickAction;
     if (isTickAction && (pending || tickPending)) return false;
@@ -96,6 +97,7 @@ const requestRefresh = () => emitAction("refresh", "click", "stock_refresh", "di
 
 // Near-realtime channel: fetches only the latest order book/tape without refetching full K-lines.
 const requestTick = () => {
+    if (localArt && !quoteOf(stateOf(snapshotValue)).price) return requestRefresh();
     if (!tickChannelEnabled()) return requestRefresh();
     const accepted = emitAction("refresh", "tick", TICK_ACTION, "discrete", {
         code: normalizeCode(refs.symbol && refs.symbol.value)

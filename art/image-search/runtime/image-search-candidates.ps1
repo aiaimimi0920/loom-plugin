@@ -14,7 +14,8 @@
 $script:McpImageCandidateDepthLimit = 24
 $script:McpImageCandidateLimit = 64
 
-# The raster image kinds this Art will collect and deliver.
+# Collect common raster source kinds so the downloader can try the same result's thumbnail
+# when its original format cannot be displayed. The output allowlist lives at the download boundary.
 #
 # SVG is deliberately absent from both lists. An SVG is a document that can carry script and
 # reference remote content, and nothing downstream of here sandboxes it: the bytes travel to the

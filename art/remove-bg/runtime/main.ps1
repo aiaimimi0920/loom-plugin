@@ -1,36 +1,29 @@
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "common.ps1")
-$request = [Console]::In.ReadToEnd() | ConvertFrom-Json
-$workRoot = Get-RequestWorkRoot -Request $request
-$allowedRoots = Get-RequestImageRoots -Request $request -WorkRoot $workRoot
+. (Join-Path $PSScriptRoot "photoroom.ps1")
 
 try {
-    $inputValue = Get-RequestInputValue -Request $request -Names @("input", "image", "source")
-    $inputPath = Resolve-ImagePath `
-        -Value $inputValue `
-        -Label "remove-bg" `
-        -WorkRoot $workRoot `
-        -AllowedRoots $allowedRoots
-    if ([string]::IsNullOrWhiteSpace($inputPath)) {
-        throw "input image is required"
+    [Console]::InputEncoding = [System.Text.UTF8Encoding]::new($false)
+    [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+    $request = [Console]::In.ReadToEnd() | ConvertFrom-Json
+    $grants = @(Get-JsonPropertyValue -Object $request.context -Name "credentials")
+    $keys = @($grants | Where-Object { $_.name -ceq "photoroom_api_key" })
+    if ($keys.Count -ne 1 -or $keys[0].value -isnot [string] -or
+            $keys[0].value -cnotmatch '\A[!-~]{1,512}\z') {
+        Write-ErrorResponse -Code "remove_bg_credential_missing" `
+            -Message "Configure the Photoroom API key in this Art's management settings."
+        return
     }
 
+    $inputImage = Read-CutoutInput -Value (Get-RequestInputValue -Request $request -Names @("input"))
+    $workRoot = Get-RequestWorkRoot -Request $request
     $outputPath = Join-Path $workRoot (New-WorkRootFileName -Stem "remove-bg-output")
-    $bitmap = Load-BitmapArgb -Path $inputPath
+    $client = New-PhotoroomClient
     try {
-        # The package remains deterministic when no cloud credential is present:
-        # near-white pixels are made transparent, while all other pixels remain.
-        $bitmap.MakeTransparent([System.Drawing.Color]::White)
-        Save-Png -Bitmap $bitmap -Path $outputPath
+        $output = Invoke-PhotoroomCutout -Client $client -Image $inputImage `
+            -ApiKey $keys[0].value -OutputPath $outputPath
     }
-    finally {
-        $bitmap.Dispose()
-    }
-
-    $output = New-ImageOutput -Path $outputPath -Extra @{
-        backgroundRemoved = $true
-        provider = "package-local-adapter"
-    }
+    finally { $client.Dispose() }
     Write-SuccessResponse -Output $output
 }
 catch {

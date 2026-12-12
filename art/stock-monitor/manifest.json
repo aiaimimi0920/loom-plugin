@@ -37,7 +37,7 @@
   ],
   "metadata": {
     "packageSecurity": {
-      "version": "1.6.0",
+      "version": "1.7.0",
       "publisher": {
         "id": "neuro.official",
         "name": "Neuro",
@@ -48,6 +48,18 @@
       "qualifiedId": "neuro.official/custom-stock-monitor",
       "englishName": "custom-stock-monitor",
       "globalId": "NA20260802007"
+    },
+    "otterExecution": {
+      "sdkVersion": "otter.art.v1",
+      "entry": "surface/main.js",
+      "sourceDigest": "7f9e53f8254288fee4084041b1d18f39f9b3b7c9c94dc65876bb489f45b03f26",
+      "permissions": ["local_state", "preview", "loom_service", "workspace_result"],
+      "services": [
+        "art-action:stock_refresh",
+        "art-action:stock_symbol_commit",
+        "art-action:stock_period_commit",
+        "art-action:stock_tick_refresh"
+      ]
     },
     "localization": {
       "defaultLocale": "en-US",
@@ -194,7 +206,7 @@
           "id": "quote",
           "toolName": "get_stock",
           "arguments": {
-            "source": "eastmoney"
+            "source": "tencent"
           }
         },
         {
@@ -218,7 +230,7 @@
           "id": "favorites",
           "toolName": "get_stocks",
           "arguments": {
-            "source": "eastmoney",
+            "source": "tencent",
             "codes": ["SZ000034", "SH600519", "HK00700", "USAAPL"]
           }
         }
@@ -279,7 +291,7 @@
       "disclaimer": "Quotes may be delayed and are for informational display only, not investment advice or trading instructions."
     },
     "plugin": {
-      "packageVersion": "1.6.0",
+      "packageVersion": "1.7.0",
       "runtimeMode": "surface"
     }
   }

@@ -1,7 +1,7 @@
 {
   "id": "custom-1770146354922",
   "name": "Image Compress",
-  "description": "Re-encodes the input image and returns PNG output.",
+  "description": "Compresses PNG, JPEG, or BMP images; preserves transparency and never returns a larger file.",
   "enabled": true,
   "execution": {
     "type": "framework_art",
@@ -44,7 +44,7 @@
   ],
   "metadata": {
     "packageSecurity": {
-      "version": "0.1.2",
+      "version": "0.1.3",
       "publisher": {
         "id": "neuro.official",
         "name": "Neuro",
@@ -63,8 +63,8 @@
         "en-US": "Image Compress"
       },
       "descriptions": {
-        "zh-CN": "通过脚本对输入图片重新编码并输出 PNG。",
-        "en-US": "Re-encodes the input image and returns PNG output."
+        "zh-CN": "压缩 PNG、JPEG 或 BMP，保留透明度；无法缩小的 PNG 或 JPEG 保留原文件。",
+        "en-US": "Compresses PNG, JPEG, or BMP while preserving transparency. Keeps the original PNG or JPEG if it cannot be made smaller."
       }
     },
     "dependencies": {
@@ -73,12 +73,13 @@
     },
     "capabilities": {
       "preview": "image",
-      "exports": ["image/png"],
+      "encodedFileOutput": "output",
+      "exports": ["image/png", "image/jpeg"],
       "parameters": "dynamic"
     },
     "plugin": {
       "packageVersion": "1.0.0",
-      "runtimeMode": "deterministic-local-adapter"
+      "runtimeMode": "local"
     }
   }
 }

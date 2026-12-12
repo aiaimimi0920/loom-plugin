@@ -142,6 +142,10 @@ try {
         $statePatch.history = $history
     }
     [void](Add-ActionEcho -StatePatch $statePatch -Action $script:SurfaceAction)
+    if ((Get-ObjectPropertyValue -Value $script:SurfaceAction -Name "attachmentId") -ceq "local-art") {
+        Write-LocalStockResponse -StatePatch $statePatch -Quote $formalQuote
+        exit 0
+    }
     $metricsText = "Open $(Format-Price $quote.open)  High $(Format-Price $quote.high)  Low $(Format-Price $quote.low)  Prev $(Format-Price $quote.previousClose)"
     $operations = [object[]]@(
         (New-SetOperation -NodeId "status" -Path "/props/text" -Value $statusText),

@@ -10,7 +10,7 @@ import tempfile
 from package_io import ROOT, archive, load, stage
 
 
-ARTS = ("image-compress", "image-search", "color-transfer", "remove-bg")
+ARTS = ("image-compress", "image-search", "color-transfer", "remove-bg", "image-ab-compare")
 PACKAGE_GROUPS = (("arts", ARTS), ("mcp-servers", ("image-search",)))
 
 

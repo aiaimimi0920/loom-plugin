@@ -1,0 +1,45 @@
+{
+  "id": "image-ab-compare",
+  "name": "Image A/B Compare",
+  "description": "Compares two images by dragging a divider in Otter.",
+  "enabled": true,
+  "execution": {
+    "type": "framework_art",
+    "framework": "process"
+  },
+  "inputs": [
+    { "name": "input", "label": "Image A", "type": "image", "execution_type": "image_buffer" },
+    { "name": "reference", "label": "Image B", "type": "image", "execution_type": "image_buffer", "exposePort": true }
+  ],
+  "outputs": [
+    { "name": "output", "label": "Image A", "type": "image", "execution_type": "image_buffer" },
+    { "name": "comparison_image", "label": "Image B", "type": "image", "execution_type": "image_buffer" }
+  ],
+  "metadata": {
+    "packageSecurity": {
+      "version": "0.1.0",
+      "publisher": { "id": "neuro.official", "name": "Neuro", "icon": "N" }
+    },
+    "art": {
+      "qualifiedId": "neuro.official/image-ab-compare",
+      "englishName": "image-ab-compare",
+      "globalId": "NA20261207001"
+    },
+    "localization": {
+      "defaultLocale": "en-US",
+      "names": { "zh-CN": "图片 A/B 对比", "en-US": "Image A/B Compare" },
+      "descriptions": {
+        "zh-CN": "接入 A、B 两张图片，在 Otter 中拖动分割线比较左右画面。",
+        "en-US": "Connect images A and B, then drag the divider in Otter to compare them."
+      }
+    },
+    "dependencies": {
+      "framework": "process",
+      "frameworkVersion": "^0.1"
+    },
+    "capabilities": {
+      "preview": "image-wipe",
+      "imageWipeOutputs": ["output", "comparison_image"]
+    }
+  }
+}
