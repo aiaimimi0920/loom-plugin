@@ -47,12 +47,18 @@ const render = (snapshot) => {
     const hasQuote = asNumber(quote.price) !== null;
     const hasError = typeof state.error === "string" && state.error.trim().length > 0;
     const activeView = viewOf(snapshot);
+    if (localArt) syncLocalPanels(activeView);
     refs.shell.dataset.view = activeView;
+    if (localArt) rootElement.querySelectorAll("[data-view-value]").forEach((button) => {
+        const selected = button.dataset.viewValue === activeView;
+        button.classList.toggle("is-active", selected);
+        button.setAttribute("aria-pressed", selected ? "true" : "false");
+    });
 
     refs.title.textContent = activeView === "favorites-summary"
         ? "Watchlist Summary"
         : hasQuote ? text(quote.name, "Stock Monitor") : "Stock Monitor";
-    if (document.activeElement !== refs.symbol) refs.symbol.value = code;
+    if (localArt ? symbolDraft === null : document.activeElement !== refs.symbol) refs.symbol.value = code;
     refs.intervals.querySelectorAll("[data-interval-value]").forEach((button) => {
         const active = Number(button.dataset.intervalValue) === interval;
         button.classList.toggle("is-active", active);
@@ -117,10 +123,12 @@ const render = (snapshot) => {
     const paintKey = paintRevision < 0 ? "" : paintRevision + "|" + activeView + "|" + history.length;
     if (paintKey === "" || paintKey !== paintedKey) {
         paintedKey = paintKey;
-        updateMetrics(quote, history, state);
-        updateOrderBook(state, quote, palette);
-        updateHistoryTable(history, state, palette);
-        updateFavorites(state);
+        if (!localArt || hasQuote) {
+            if (!localArt || activeView === "full") updateMetrics(quote, history, state);
+            if (!localArt || activeView === "trade-price") updateOrderBook(state, quote, palette);
+            if (!localArt || activeView === "chart-table") updateHistoryTable(history, state, palette);
+            if (!localArt || activeView === "favorites-summary") updateFavorites(state);
+        }
     }
     if (timerPlan.key !== activeTimerKey) setRefreshTimer(interval);
     const chartKey = paintRevision < 0 ? "" : paintRevision + "|" + activeView + "|" + period + "|" + history.length;

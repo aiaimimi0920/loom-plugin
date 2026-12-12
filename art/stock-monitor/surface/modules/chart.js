@@ -6,11 +6,14 @@ const drawChart = () => {
         hideChartTip();
         return;
     }
+    if (localArt && !quoteOf(stateOf(snapshotValue)).price) return;
     const canvas = refs.chart;
-    const bounds = canvas.getBoundingClientRect();
+    // Otter scales this logical raster to the CSS box. Measuring every quote
+    // would synchronously lay out the entire order book and history table.
+    const bounds = localArt ? { width: 480, height: 180 } : canvas.getBoundingClientRect();
     const width = Math.min(MAX_CANVAS_WIDTH, Math.max(260, Math.floor(bounds.width || 520)));
     const height = Math.min(MAX_CANVAS_HEIGHT, Math.max(145, Math.floor(bounds.height || 180)));
-    const deviceRatio = Math.min(2, Math.max(1, globalThis.devicePixelRatio || 1));
+    const deviceRatio = localArt ? 1 : Math.min(2, Math.max(1, globalThis.devicePixelRatio || 1));
     const pixelRatio = Math.sqrt(MAX_CANVAS_PIXELS / Math.max(1, width * height));
     const ratio = Math.max(1, Math.min(deviceRatio, pixelRatio));
     // Assigning canvas.width/height reallocates the backing bitmap even when the value is unchanged
@@ -57,7 +60,7 @@ const drawChart = () => {
     const periodLabel = periodLabelOf(state);
     const intraday = isIntradayPeriod(period);
     const palette = paletteFor(marketOf(state, text(state.code, text(state.symbol, "SZ000034"))));
-    const maxPoints = Math.min(240, Math.max(48, Math.floor((right - left) / (intraday ? 2 : 3))));
+    const maxPoints = Math.min(localArt ? 52 : 240, Math.max(48, Math.floor((right - left) / (intraday ? 2 : 3))));
     const sample = chartSampleOf(state, revisionOf(snapshotValue), maxPoints, intraday);
     const points = sample.points;
     if (points.length < 2) {

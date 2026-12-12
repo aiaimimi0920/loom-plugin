@@ -1,7 +1,7 @@
 {
   "id": "custom-remove-bg-cloud",
   "name": "Remove Background",
-  "description": "Removes image backgrounds through the cloud API; bundles a deterministic offline adapter for local installation and smoke verification.",
+  "description": "Sends the connected image to Photoroom for background segmentation and returns a transparent PNG. Requires your Photoroom API key.",
   "enabled": true,
   "execution": {
     "type": "framework_art",
@@ -12,7 +12,8 @@
       "name": "input",
       "label": "Input Image",
       "type": "image",
-      "execution_type": "image_buffer"
+      "execution_type": "image_buffer",
+      "required": true
     }
   ],
   "outputs": [
@@ -23,10 +24,19 @@
       "execution_type": "image_buffer"
     }
   ],
-  "params": [],
+  "params": [
+    {
+      "id": "photoroom_api_key",
+      "label": "Photoroom API Key",
+      "widget": "password",
+      "data_type": "string",
+      "required": true,
+      "secret": true
+    }
+  ],
   "metadata": {
     "packageSecurity": {
-      "version": "0.1.1",
+      "version": "0.2.0",
       "publisher": {
         "id": "neuro.official",
         "name": "Neuro",
@@ -45,8 +55,8 @@
         "en-US": "Remove Background"
       },
       "descriptions": {
-        "zh-CN": "通过云端执行背景移除；本地包带有确定性的离线适配器用于安装和 smoke 验证。",
-        "en-US": "Removes image backgrounds through the cloud API."
+        "zh-CN": "将连接的图片发送至 Photoroom，分割背景并返回透明 PNG。需要配置自己的 Photoroom API 密钥。",
+        "en-US": "Sends the connected image to Photoroom for background segmentation and returns a transparent PNG. Requires your Photoroom API key."
       }
     },
     "dependencies": {
@@ -59,8 +69,8 @@
       "parameters": "dynamic"
     },
     "cloud": {
-      "mode": "deterministic-local-adapter",
-      "endpoint": "package://remove-bg"
+      "mode": "byok",
+      "endpoint": "https://sdk.photoroom.com/v1/segment"
     }
   }
 }

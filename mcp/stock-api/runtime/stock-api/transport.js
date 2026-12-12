@@ -90,17 +90,26 @@ class BoundedResponseBuffer {
   }
 }
 
+async function cancelRejectedBody(streamOrReader) {
+  try {
+    await streamOrReader?.cancel();
+  } catch {
+    // Cleanup is best-effort; keep the original HTTP, size or read error.
+  }
+}
+
 async function readBoundedResponseBody(response, providerLabel, maximumBytes = MAX_RESPONSE_BYTES) {
   const rawDeclaredLength = response.headers.get("content-length");
   const declaredLength = rawDeclaredLength === null ? Number.NaN : Number(rawDeclaredLength);
   if (Number.isFinite(declaredLength) && declaredLength > maximumBytes) {
+    await cancelRejectedBody(response.body);
     throw new Error(`${providerLabel} response exceeds ${maximumBytes} bytes`);
   }
   if (!response.body) throw new Error(`${providerLabel} returned an empty response body`);
 
   const reader = response.body.getReader();
-  const accumulator = new BoundedResponseBuffer(maximumBytes, declaredLength);
   try {
+    const accumulator = new BoundedResponseBuffer(maximumBytes, declaredLength);
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
@@ -108,11 +117,7 @@ async function readBoundedResponseBody(response, providerLabel, maximumBytes = M
     }
     return accumulator;
   } catch (error) {
-    try {
-      await reader.cancel();
-    } catch {
-      // Preserve the read/size failure when provider cancellation also fails.
-    }
+    await cancelRejectedBody(reader);
     if (error instanceof RangeError) {
       throw new Error(`${providerLabel} response exceeds ${maximumBytes} bytes`);
     }
@@ -131,7 +136,7 @@ async function parseBoundedJsonResponse(response, providerLabel, maximumBytes = 
   }
 }
 
-async function fetchJson(url, timeoutMillis = REQUEST_TIMEOUT_MILLIS, extraHeaders = {}, providerLabel = "Eastmoney") {
+async function fetchBounded(url, timeoutMillis, extraHeaders, providerLabel, read) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMillis);
   try {
@@ -143,11 +148,25 @@ async function fetchJson(url, timeoutMillis = REQUEST_TIMEOUT_MILLIS, extraHeade
       },
       signal: controller.signal,
     });
-    if (!response.ok) throw new Error(`${providerLabel} HTTP ${response.status}`);
-    return await parseBoundedJsonResponse(response, providerLabel);
+    if (!response.ok) {
+      await cancelRejectedBody(response.body);
+      throw new Error(`${providerLabel} HTTP ${response.status}`);
+    }
+    return await read(response, providerLabel);
   } finally {
     clearTimeout(timeout);
   }
+}
+
+function fetchJson(url, timeoutMillis = REQUEST_TIMEOUT_MILLIS, extraHeaders = {}, providerLabel = "Eastmoney") {
+  return fetchBounded(url, timeoutMillis, extraHeaders, providerLabel, parseBoundedJsonResponse);
+}
+
+function fetchTencentQuoteText(url) {
+  return fetchBounded(url, REQUEST_TIMEOUT_MILLIS, { Referer: "https://gu.qq.com/" }, "Tencent", async (response, label) => {
+    const body = await readBoundedResponseBody(response, label, 256 * 1024);
+    return new TextDecoder("gb18030", { fatal: true }).decode(body.bytes());
+  });
 }
 
 async function fetchFromHosts(url, hosts) {
@@ -184,5 +203,6 @@ module.exports = Object.freeze({
   readBoundedResponseBody,
   parseBoundedJsonResponse,
   fetchJson,
+  fetchTencentQuoteText,
   fetchFromHosts,
 });

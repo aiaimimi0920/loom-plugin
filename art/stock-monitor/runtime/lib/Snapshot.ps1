@@ -33,8 +33,8 @@ function Get-StockSnapshot {
         -FallbackValue (Get-ObjectPropertyValue -Value $stock -Name "fetchedAt" -DefaultValue $fetchCompletedAt)
     if ($null -eq $quoteFetchedAt) { $quoteFetchedAt = $fetchCompletedAt }
     $quoteObservedAt = Resolve-UtcTimestamp `
-        -Value (Get-ObjectPropertyValue -Value $stock -Name "observedAt") `
-        -FallbackValue $quoteFetchedAt
+        -Value (Get-ObjectPropertyValue -Value $quoteResponse -Name "observedAt") `
+        -FallbackValue (Get-ObjectPropertyValue -Value $stock -Name "observedAt")
     $quoteProviderStale = ConvertTo-StrictBoolean (Get-ObjectPropertyValue -Value $quoteResponse -Name "stale" -DefaultValue (Get-ObjectPropertyValue -Value $stock -Name "stale" -DefaultValue $false))
 
     $requestedPeriodValue = if ($actionId -eq "stock_period_commit") {
@@ -64,11 +64,9 @@ function Get-StockSnapshot {
             $history = @(ConvertTo-HistoryRows (Get-ActionStateValue -Action $script:SurfaceAction -Name "history" -DefaultValue @()))
         }
     }
-    $source = (ConvertTo-BoundedText -Value (Get-ObjectPropertyValue -Value $stock -Name "source") -MaxLength 32 -DefaultValue "").ToLowerInvariant()
-    if ([string]::IsNullOrWhiteSpace($source) -and $history.Count -gt 0) {
-        $source = [string]$history[-1].source
-    }
-    if ([string]::IsNullOrWhiteSpace($source)) { $source = "unknown" }
+    $quoteInput = Get-ObjectPropertyValue -Value $quoteContent -Name "input"
+    $quoteSource = [string](Get-ObjectPropertyValue -Value $quoteInput -Name "source" -DefaultValue "unknown")
+    $source = (ConvertTo-BoundedText -Value (Get-ObjectPropertyValue -Value $stock -Name "source") -MaxLength 32 -DefaultValue $quoteSource).ToLowerInvariant()
 
     $market = Get-MarketFromCode -Code $code
     $previousClose = Convert-NullableNumber (Get-ObjectPropertyValue -Value $stock -Name "yesterday")
@@ -182,8 +180,11 @@ function Get-StockSnapshot {
         lastTradingDate = $lastTradingDate
     }
     $favoritesAttempt = Try-Get-McpToolContent -Request $Request -CallId "favorites"
-    $favoritesResponse = Get-ObjectPropertyValue -Value (Get-ObjectPropertyValue -Value $favoritesAttempt -Name "content") -Name "response"
-    $favoriteQuotes = @(ConvertTo-FavoriteQuotes (Get-ObjectPropertyValue -Value $favoritesResponse -Name "stocks" -DefaultValue @()))
+    $favoritesContent = Get-ObjectPropertyValue -Value $favoritesAttempt -Name "content"
+    $favoritesResponse = Get-ObjectPropertyValue -Value $favoritesContent -Name "response"
+    $favoritesInput = Get-ObjectPropertyValue -Value $favoritesContent -Name "input"
+    $favoritesSource = [string](Get-ObjectPropertyValue -Value $favoritesInput -Name "source" -DefaultValue "unknown")
+    $favoriteQuotes = @(ConvertTo-FavoriteQuotes (Get-ObjectPropertyValue -Value $favoritesResponse -Name "stocks" -DefaultValue @()) -DefaultSource $favoritesSource)
     if ($favoriteQuotes.Count -eq 0 -and $null -ne $script:SurfaceAction) {
         $favoriteQuotes = @(ConvertTo-FavoriteQuotes (Get-ActionStateValue -Action $script:SurfaceAction -Name "favoriteQuotes" -DefaultValue @()))
     }

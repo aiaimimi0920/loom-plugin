@@ -3,7 +3,7 @@
   "id": "neuro-image-search",
   "name": "Image Search",
   "description": "Provides standard MCP image search tools powered by Brave Image Search.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": {
     "id": "neuro.official",
     "name": "Neuro"

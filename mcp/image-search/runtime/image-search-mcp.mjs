@@ -82,7 +82,8 @@ function toCandidate(result) {
   const properties = result.properties && typeof result.properties === "object" ? result.properties : {};
   const thumbnail = result.thumbnail && typeof result.thumbnail === "object" ? result.thumbnail : {};
   const thumbnailUrl = toHttpUrl(thumbnail.src);
-  const imageUrl = toHttpUrl(result.url) || toHttpUrl(properties.url) || thumbnailUrl;
+  // Brave's top-level URL identifies the source page, not downloadable image bytes.
+  const imageUrl = toHttpUrl(properties.url) || thumbnailUrl;
   if (!imageUrl) {
     return null;
   }
@@ -90,10 +91,18 @@ function toCandidate(result) {
     imageUrl,
     thumbnailUrl,
     title: typeof result.title === "string" ? result.title.trim() : "",
-    sourcePageUrl: toHttpUrl(result.source),
+    sourcePageUrl: toHttpUrl(result.url),
     width: toOptionalPositiveInt(properties.width),
     height: toOptionalPositiveInt(properties.height),
   };
+}
+
+function braveHttpFailure(status) {
+  if (status >= 300 && status < 400) return "Brave image search returned an unexpected redirect";
+  if (status === 401) return "Brave rejected the Brave API Key. Check the key in Loom's MCP settings.";
+  if (status === 403) return "Brave denied access. Check that the Brave API Key can use Image Search.";
+  if (status === 429) return "Brave image search rate limit reached. Try again later.";
+  return `Brave image search returned HTTP ${status}`;
 }
 
 async function invokeBraveImageSearch(query, count) {
@@ -115,11 +124,12 @@ async function invokeBraveImageSearch(query, count) {
         Accept: "application/json",
         "X-Subscription-Token": apiKey,
       },
-      redirect: "error",
+      redirect: "manual",
       signal: controller.signal,
     });
     if (!response.ok) {
-      throw new Error(`Brave image search returned HTTP ${response.status}`);
+      await response.body?.cancel();
+      throw new Error(braveHttpFailure(response.status));
     }
     const reader = response.body?.getReader();
     if (!reader) {
@@ -234,7 +244,7 @@ for await (const rawLine of rl) {
         result: {
           protocolVersion: "2024-11-05",
           capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: "neuro-image-search-mcp", version: "1.0.0" },
+          serverInfo: { name: "neuro-image-search-mcp", version: "0.1.1" },
         },
       });
     } else if (method === "tools/list") {

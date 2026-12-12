@@ -6,8 +6,14 @@ const bindEvents = () => {
         if (event.key !== "Enter") return;
         event.preventDefault();
         emitAction("symbol", "change", "stock_symbol_commit", "commit", { value: normalizeCode(refs.symbol.value) });
-        refs.symbol.blur();
+        if (!localArt) refs.symbol.blur();
     });
+    if (localArt) {
+        refs.symbol.addEventListener("input", () => { symbolDraft = refs.symbol.value; });
+        rootElement.querySelectorAll("[data-view-value]").forEach((button) => {
+            button.addEventListener("click", () => selectLocalView(button.dataset.viewValue));
+        });
+    }
     refs.symbol.addEventListener("change", () => {
         emitAction("symbol", "change", "stock_symbol_commit", "commit", { value: normalizeCode(refs.symbol.value) });
     });
@@ -26,10 +32,11 @@ const bindEvents = () => {
         emitAction("period", "change", "stock_period_commit", "commit", { value: value });
     });
     if (!refs.chartWrap) return;
-    refs.chartWrap.addEventListener("pointermove", handleChartPointer);
-    refs.chartWrap.addEventListener("pointerdown", handleChartPointer);
-    refs.chartWrap.addEventListener("pointerleave", hideChartTip);
-    refs.chartWrap.addEventListener("pointercancel", hideChartTip);
+    const pointerTarget = localArt ? refs.chart : refs.chartWrap;
+    pointerTarget.addEventListener("pointermove", handleChartPointer);
+    pointerTarget.addEventListener("pointerdown", handleChartPointer);
+    pointerTarget.addEventListener("pointerleave", hideChartTip);
+    pointerTarget.addEventListener("pointercancel", hideChartTip);
 };
 
 // Coalesce ResizeObserver callbacks into one animation frame so window drags redraw at most once per frame.

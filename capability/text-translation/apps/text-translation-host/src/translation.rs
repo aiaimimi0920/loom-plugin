@@ -54,38 +54,42 @@ pub fn translate_with(
         "Return only JSON {\"translations\":[[id,\"translated text\"]]} with that exact id once."
     );
     let paragraphs = crate::translation_paragraphs::group(&input.text_blocks);
-    // Each paragraph is isolated from unrelated regions, but wrapped lines retain sentence context.
-    let translations = if input.text_blocks.is_empty() {
-        vec![translate_entry(
-            0,
-            &input.text,
+    // Stop before issuing another broker request once the result cannot be delivered.
+    // The byte cap covers provider text; the character cap includes joining newlines.
+    let (mut bytes, mut chars) = (0, 0);
+    let mut translate = |id, source: &str| -> Result<String> {
+        let part = translate_entry(
+            id,
+            source,
             &input.target_language,
             input.provider_mode,
             system,
             &mut complete,
-        )?]
+        )?;
+        let count = part.chars().count();
+        if count > MAX_TEXT_CHARS * 2 {
+            bail!("translation provider returned incomplete or oversized text");
+        }
+        bytes += part.len();
+        if bytes > 96 * 1024 {
+            bail!("translation provider returned oversized text");
+        }
+        chars += count + usize::from(chars != 0);
+        if chars > MAX_TEXT_CHARS * 2 {
+            bail!("translation text exceeds its output budget");
+        }
+        Ok(part)
+    };
+    // Wrapped lines retain sentence context; unrelated regions stay isolated.
+    let translations = if input.text_blocks.is_empty() {
+        vec![translate(0, &input.text)?]
     } else {
         paragraphs
             .iter()
-            .map(|paragraph| {
-                translate_entry(
-                    paragraph.source_block_indices[0],
-                    &paragraph.source.text,
-                    &input.target_language,
-                    input.provider_mode,
-                    system,
-                    &mut complete,
-                )
-            })
+            .map(|paragraph| translate(paragraph.source_block_indices[0], &paragraph.source.text))
             .collect::<Result<Vec<_>>>()?
     };
-    if translations.iter().map(String::len).sum::<usize>() > 96 * 1024 {
-        bail!("translation provider returned oversized text");
-    }
     let text = translations.join("\n");
-    if text.chars().count() > MAX_TEXT_CHARS * 2 {
-        bail!("translation text exceeds its output budget");
-    }
     let text_blocks: Vec<_> = paragraphs
         .into_iter()
         .zip(translations)
@@ -155,7 +159,7 @@ fn translate_entry(
         bail!("translation provider returned incomplete or oversized text");
     }
     let (returned_id, text) = translated.translations.into_iter().next().unwrap();
-    if returned_id != id || text.trim().is_empty() || text.chars().count() > MAX_TEXT_CHARS * 2 {
+    if returned_id != id || text.trim().is_empty() {
         bail!("translation provider returned incomplete or oversized text");
     }
     Ok(text)

@@ -102,6 +102,7 @@ const buildTipContent = (geometry, index) => {
 };
 
 const positionTip = (pointerX, pointerY) => {
+    if (localArt) return;
     const tip = refs.tip;
     const canvas = refs.chart;
     if (!tip || !canvas) return;
@@ -153,7 +154,9 @@ const handleChartPointer = (event) => {
     if (!chartGeometry || !refs.chart) return;
     const bounds = refs.chart.getBoundingClientRect();
     if (!bounds.width || !bounds.height) return;
-    hoverPointer = { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
+    const scaleX = localArt ? chartGeometry.width / bounds.width : 1;
+    const scaleY = localArt ? chartGeometry.height / bounds.height : 1;
+    hoverPointer = { x: (event.clientX - bounds.left) * scaleX, y: (event.clientY - bounds.top) * scaleY };
     if (hoverFrame !== null) return;
     hoverFrame = requestAnimationFrame(() => {
         hoverFrame = null;
@@ -168,7 +171,7 @@ const legendItem = (label, swatchClass, swatchBackground) => {
     item.className = "legend-item";
     const swatch = document.createElement("i");
     swatch.className = "legend-line " + swatchClass;
-    if (swatchBackground) swatch.style.background = swatchBackground;
+    if (swatchBackground && !localArt) swatch.style.background = swatchBackground;
     item.appendChild(swatch);
     item.appendChild(document.createTextNode(label));
     return item;

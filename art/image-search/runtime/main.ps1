@@ -14,24 +14,30 @@ try {
         1,
         [Math]::Min(6, [int](Get-RequestParamValue -Request $request -Names @("count") -DefaultValue 3))
     )
+    $selection = Get-RequestParamValue -Request $request -Names @("result_candidate_id") -DefaultValue ""
+    if ($selection -isnot [string] -or ($selection -ne "" -and $selection -cnotmatch '^sha256:[a-f0-9]{64}\z')) {
+        throw "result_candidate_id must be a SHA-256 candidate ID"
+    }
     $mcpResult = $request.frameworkData.mcp.result
     if ($null -eq $mcpResult) {
         throw "MCP framework result is missing"
     }
 
     $rawCandidates = [System.Collections.ArrayList]::new()
-    $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
     Add-McpImageCandidates -Value $mcpResult -Candidates $rawCandidates -Seen $seen
-    if ($rawCandidates.Count -eq 0) {
+    if ($rawCandidates.Count -eq 0 -and $selection -eq "") {
         throw "MCP image search returned no image candidates"
     }
 
     $candidates = @()
+    $downloaded = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+    $selected = $null
     foreach ($candidate in @($rawCandidates | Select-Object -First $requestedCount)) {
         $downloadLocation = [string]$candidate.imageUrl
         $downloadLocationSource = [string]$candidate.imageUrlSource
         try {
-            $dataUrl = Convert-ImageLocationToDataUrl `
+            $raster = Get-SearchRaster `
                 -Location $downloadLocation `
                 -Referer ([string]$candidate.sourcePageUrl)
         }
@@ -43,7 +49,7 @@ try {
             try {
                 $downloadLocation = [string]$candidate.thumbnailUrl
                 $downloadLocationSource = [string]$candidate.thumbnailUrlSource
-                $dataUrl = Convert-ImageLocationToDataUrl `
+                $raster = Get-SearchRaster `
                     -Location $downloadLocation `
                     -Referer ([string]$candidate.sourcePageUrl)
             }
@@ -51,6 +57,8 @@ try {
                 continue
             }
         }
+        if (-not $downloaded.Add([string]$raster.id)) { continue }
+        $dataUrl = $raster.dataUrl
         $index = $candidates.Count
         # `imageUrl` is the canonical key the host and both candidate consumers read, so the payload is
         # stored under that name and nowhere else. It used to be stored as `data` as well, and the host's
@@ -58,7 +66,7 @@ try {
         # and serialized twice for no reader's benefit — six candidates at the 32 MiB per-image cap put
         # roughly half a gigabyte of duplicated string into one response.
         $item = [ordered]@{
-            id = "brave-search-$($index + 1)"
+            id = $raster.id
             title = if ([string]::IsNullOrWhiteSpace([string]$candidate.title)) {
                 "$query #$($index + 1)"
             }
@@ -86,26 +94,30 @@ try {
             $item.thumbnail = $thumbnail
         }
         $candidates += $item
+        if ($selection -ceq $item.id) { $selected = $item }
+    }
+    if ($selection -ne "" -and $null -eq $selected) {
+        Write-ErrorResponse -Code "image_candidate_unavailable" -Message "The selected image is no longer available. Run the search again to choose a current result."
+        return
     }
     if ($candidates.Count -eq 0) {
         throw "MCP image search returned candidates, but none could be downloaded"
     }
 
-    $selectedIndexValue = Get-RequestParamValue `
-        -Request $request `
-        -Names @("result_index") `
-        -DefaultValue 0
-    $selectedIndex = 0
-    if (-not [int]::TryParse([string]$selectedIndexValue, [ref]$selectedIndex)) {
-        throw "result_index must be an integer"
+    if ($null -eq $selected) {
+        # Preserve numeric calls from existing integrations, but this package no longer advertises
+        # position-based selection to interactive hosts.
+        $selectedIndexValue = Get-RequestParamValue -Request $request -Names @("result_index") -DefaultValue 0
+        $selectedIndex = 0
+        if (-not [int]::TryParse([string]$selectedIndexValue, [ref]$selectedIndex)) {
+            throw "result_index must be an integer"
+        }
+        if ($selectedIndex -lt 0) { throw "result_index must be non-negative" }
+        if ($selectedIndex -ge $candidates.Count) {
+            throw "result_index $selectedIndex is out of range for $($candidates.Count) downloadable candidates"
+        }
+        $selected = $candidates[$selectedIndex]
     }
-    if ($selectedIndex -lt 0) {
-        throw "result_index must be non-negative"
-    }
-    if ($selectedIndex -ge $candidates.Count) {
-        throw "result_index $selectedIndex is out of range for $($candidates.Count) downloadable candidates"
-    }
-    $selected = $candidates[$selectedIndex]
     # The selected image already travels twice in this response: once as the chosen candidate's
     # `imageUrl`, once inside `content`. An `output_base64` would make it three copies of the same bytes.
     # This Art declares no `output_path`, so the host cannot strip the duplicate for us the way it
@@ -119,7 +131,7 @@ try {
         content = @([ordered]@{
             type = "image"
             data = $selected.imageUrl
-            mimeType = (Get-ImageMimeType -Location $selected.imageUrl -ContentType "")
+            mimeType = (Get-DataUrlMediaType -Location $selected.imageUrl)
         })
     }
     Write-SuccessResponse -Output $output -Candidates $candidates

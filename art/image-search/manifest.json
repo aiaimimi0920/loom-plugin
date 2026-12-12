@@ -34,11 +34,18 @@
       "max": 6,
       "step": 1,
       "data_type": "number"
+    },
+    {
+      "id": "result_candidate_id",
+      "label": "Selected Image",
+      "widget": "candidate",
+      "default": "",
+      "data_type": "string"
     }
   ],
   "metadata": {
     "packageSecurity": {
-      "version": "0.4.0",
+      "version": "0.4.4",
       "publisher": {
         "id": "neuro.official",
         "name": "Neuro",
@@ -67,7 +74,7 @@
       "mcpServers": [
         {
           "id": "neuro.official/neuro-image-search",
-          "version": "^0.1"
+          "version": "^0.1.1"
         }
       ]
     },
@@ -81,7 +88,7 @@
     "mcp": {
       "serverId": "neuro-image-search",
       "packageId": "neuro.official/neuro-image-search",
-      "version": "^0.1",
+      "version": "^0.1.1",
       "toolName": "brave_image_search",
       "argumentAliases": {
         "search_lang": {

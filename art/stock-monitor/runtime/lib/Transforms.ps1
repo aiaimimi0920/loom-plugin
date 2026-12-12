@@ -38,7 +38,7 @@ function Select-LastBoundedValue {
 }
 
 function ConvertTo-FavoriteQuotes {
-    param([AllowNull()][object]$Values)
+    param([AllowNull()][object]$Values, [string]$DefaultSource = "unknown")
 
     $quotes = [System.Collections.Generic.List[object]]::new()
     foreach ($value in @(Select-FirstBoundedValue -Values $Values -Limit 12)) {
@@ -66,7 +66,7 @@ function ConvertTo-FavoriteQuotes {
             change = if ($null -ne $previousClose) { [Math]::Round($price - $previousClose, 4) } else { $null }
             changePercent = $changePercent
             previousClose = $previousClose
-            source = (ConvertTo-BoundedText -Value (Get-ObjectPropertyValue -Value $value -Name "source") -MaxLength 32 -DefaultValue "eastmoney").ToLowerInvariant()
+            source = (ConvertTo-BoundedText -Value (Get-ObjectPropertyValue -Value $value -Name "source") -MaxLength 32 -DefaultValue $DefaultSource).ToLowerInvariant()
             observedAt = [string](Get-ObjectPropertyValue -Value $value -Name "observedAt")
             fetchedAt = [string](Get-ObjectPropertyValue -Value $value -Name "fetchedAt")
             stale = ConvertTo-StrictBoolean (Get-ObjectPropertyValue -Value $value -Name "stale" -DefaultValue $false)

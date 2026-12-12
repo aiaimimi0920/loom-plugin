@@ -56,6 +56,40 @@ function Write-RuntimeSuccess {
     } | ConvertTo-Json -Depth 100 -Compress))
 }
 
+function Write-LocalStockResponse {
+    param([System.Collections.IDictionary]$StatePatch, [System.Collections.IDictionary]$Quote)
+
+    # One copy of history travels in the presentation patch. A Local Art
+    # result cannot refer to Loom's legacy authoritativeState store.
+    $Quote.Remove("collectionsIn")
+    $Quote.history.Remove("rowsIn")
+    $Quote.history.Remove("rowCount")
+    $response = [ordered]@{
+        status = "success"
+        output = [ordered]@{ surfaceAction = [ordered]@{
+            protocolVersion = "loom.surface.v1"
+            patches = [object[]]@([ordered]@{ statePatch = $StatePatch })
+            result = [ordered]@{ outputs = [ordered]@{ quote = [ordered]@{ kind = "value"; value = $Quote } } }
+        } }
+    }
+
+    if ($StatePatch.Contains("history")) {
+        $StatePatch.history = @(Select-LastBoundedValue -Values $StatePatch.history -Limit 400)
+    }
+    while ($true) {
+        $encoded = $response | ConvertTo-Json -Depth 100 -Compress
+        # Leave headroom under the 64 KiB JSON service limit for the bridge's
+        # encoder. Trim only the oldest rows; no fabricated candles.
+        if ([Text.Encoding]::UTF8.GetByteCount($encoded) -le 56KB) {
+            [Console]::Out.Write($encoded)
+            return
+        }
+        $count = if ($StatePatch.Contains("history")) { $StatePatch.history.Count } else { 0 }
+        if ($count -le 1) { throw "Stock Monitor response exceeds the Local Art service budget" }
+        $StatePatch.history = @(Select-LastBoundedValue -Values $StatePatch.history -Limit ([int][Math]::Floor($count / 2)))
+    }
+}
+
 function Limit-MessageLength {
     # Truncate on Unicode text-element boundaries rather than UTF-16 code units. Substring(0, 400)
     # can split a surrogate pair and leave a lone high surrogate that ConvertTo-Json serializes as

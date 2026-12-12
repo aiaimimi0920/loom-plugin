@@ -38,15 +38,19 @@ if (testHooks && typeof testHooks === "object") {
 NeuroSurface.define({
     mount({ root, snapshot }) {
         rootElement = root;
+        localArt = Object.hasOwn(snapshot, "state") && !Object.hasOwn(snapshot, "authoritativeState");
+        if (localArt) snapshot = localSnapshot(snapshot);
         snapshotValue = snapshot;
         adoptedStyleSheet = new CSSStyleSheet();
-        adoptedStyleSheet.replaceSync(styleSource);
+        adoptedStyleSheet.replaceSync(localArt ? localStyleSource : styleSource);
         document.adoptedStyleSheets = [...document.adoptedStyleSheets, adoptedStyleSheet];
-        root.innerHTML = markup;
+        root.innerHTML = localArt ? localMarkup() : markup;
         refs = Object.fromEntries(Array.from(root.querySelectorAll("[data-ref]")).map((element) => [element.dataset.ref, element]));
         bindEvents();
-        resizeObserver = new ResizeObserver(scheduleChartRedraw);
-        resizeObserver.observe(refs.chart);
+        if (!localArt) {
+            resizeObserver = new ResizeObserver(scheduleChartRedraw);
+            resizeObserver.observe(refs.chart);
+        }
         render(snapshot);
         if (!quoteOf(stateOf(snapshot)).price) {
             initialRefreshTimer = setTimeout(() => {
@@ -57,10 +61,11 @@ NeuroSurface.define({
         return cleanup;
     },
     update({ snapshot }) {
-        render(snapshot);
+        if (!localArt) render(snapshot);
     },
     suspend() {
         suspended = true;
+        localCall = null;
         pending = false;
         pendingAction = null;
         pendingPeriod = null;

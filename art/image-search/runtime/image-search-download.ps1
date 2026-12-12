@@ -32,29 +32,52 @@ function Test-LoopbackImageDownloadAllowed {
     return $script:LoopbackImageDownloadAllowed
 }
 
-function Get-ImageMimeType {
-    param(
-        [string]$Location,
-        [AllowNull()][string]$ContentType
-    )
+function Test-SearchOutputMime {
+    param([string]$Mime)
 
-    $declared = Get-DataUrlMediaType -Location $Location
-    if (Test-SupportedImageMimeType -MimeType $declared) {
-        return $declared.ToLowerInvariant()
-    }
-    if (-not [string]::IsNullOrWhiteSpace($ContentType)) {
-        $mimeType = ($ContentType -split ';', 2)[0].Trim()
-        if (Test-SupportedImageMimeType -MimeType $mimeType) {
-            return $mimeType.ToLowerInvariant()
+    # Keep the intersection of formats supported by Otter's preview and formal image output.
+    return $Mime -in @("image/png", "image/jpeg", "image/gif", "image/bmp")
+}
+
+function New-SearchRaster {
+    param([byte[]]$Bytes)
+
+    # Sniff the encoded format rather than relabelling an unknown response as PNG.
+    if ($Bytes.Length -lt 12) { throw "image is too short to identify" }
+    $header = [BitConverter]::ToString($Bytes, 0, 8)
+    if ($header -eq "89-50-4E-47-0D-0A-1A-0A") { $mime = "image/png" }
+    elseif ($header.StartsWith("FF-D8-FF-", [System.StringComparison]::Ordinal)) { $mime = "image/jpeg" }
+    elseif ($header -match '^47-49-46-38-(37|39)-61-') { $mime = "image/gif" }
+    elseif ($header.StartsWith("42-4D-", [System.StringComparison]::Ordinal)) { $mime = "image/bmp" }
+    else { throw "image is not a supported PNG, JPEG, GIF, or BMP" }
+    $sha256 = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $digest = [BitConverter]::ToString($sha256.ComputeHash($Bytes)).Replace("-", "").ToLowerInvariant()
+        return @{
+            id = "sha256:$digest"
+            dataUrl = "data:$mime;base64,$([Convert]::ToBase64String($Bytes))"
         }
     }
-    $path = ($Location -split '[?#]', 2)[0].ToLowerInvariant()
-    if ($path.EndsWith(".jpg") -or $path.EndsWith(".jpeg")) { return "image/jpeg" }
-    if ($path.EndsWith(".webp")) { return "image/webp" }
-    if ($path.EndsWith(".gif")) { return "image/gif" }
-    if ($path.EndsWith(".bmp")) { return "image/bmp" }
-    if ($path.EndsWith(".avif")) { return "image/avif" }
-    return "image/png"
+    finally {
+        $sha256.Dispose()
+    }
+}
+
+function Read-InlineSearchRaster {
+    param([string]$Location)
+
+    $separator = $Location.IndexOf(',')
+    if ($separator -lt 0 -or
+        -not $Location.Substring(0, $separator).EndsWith(";base64", [System.StringComparison]::OrdinalIgnoreCase) -or
+        -not (Test-SearchOutputMime -Mime (Get-DataUrlMediaType -Location $Location))) {
+        throw "unsupported inline image format"
+    }
+    if ($Location.Length - $separator - 1 -gt [Math]::Ceiling(32MB / 3) * 4) {
+        throw "image exceeds 32 MiB"
+    }
+    $bytes = [Convert]::FromBase64String($Location.Substring($separator + 1))
+    if ($bytes.Length -gt 32MB) { throw "image exceeds 32 MiB" }
+    return New-SearchRaster -Bytes $bytes
 }
 
 function Test-BlockedImageAddress {
@@ -155,14 +178,14 @@ function Resolve-ImageDownloadTarget {
     return $uri
 }
 
-function Convert-ImageLocationToDataUrl {
+function Get-SearchRaster {
     param(
         [Parameter(Mandatory = $true)][string]$Location,
         [AllowNull()][string]$Referer
     )
 
     if ($Location.StartsWith("data:image/", [System.StringComparison]::OrdinalIgnoreCase)) {
-        return $Location
+        return Read-InlineSearchRaster -Location $Location
     }
     Add-Type -AssemblyName System.Net.Http
     $handler = [System.Net.Http.HttpClientHandler]::new()
@@ -212,6 +235,10 @@ function Convert-ImageLocationToDataUrl {
             if (-not $response.IsSuccessStatusCode) {
                 throw "image download returned HTTP $([int]$response.StatusCode)"
             }
+            $contentType = [string]$response.Content.Headers.ContentType.MediaType
+            if ($contentType -and -not (Test-SearchOutputMime -Mime $contentType)) {
+                throw "image download returned unsupported content type '$contentType'"
+            }
             $maximumBytes = 32MB
             if ($response.Content.Headers.ContentLength -and
                 [long]$response.Content.Headers.ContentLength -gt $maximumBytes) {
@@ -233,22 +260,7 @@ function Convert-ImageLocationToDataUrl {
                 $stream.Dispose()
                 $memory.Dispose()
             }
-            $contentType = if ($response.Content.Headers.ContentType) {
-                [string]$response.Content.Headers.ContentType.MediaType
-            }
-            else {
-                ""
-            }
-            # A response that names its own kind is believed when it refuses: a server answering with
-            # `image/svg+xml`, or with something that is not an image at all, is not made into a
-            # candidate. A response that names nothing still falls through to the URL below, because
-            # plenty of image hosts send no usable content type.
-            if (-not [string]::IsNullOrWhiteSpace($contentType) -and
-                -not (Test-SupportedImageMimeType -MimeType $contentType)) {
-                throw "image download returned unsupported content type '$contentType'"
-            }
-            $mimeType = Get-ImageMimeType -Location $target.AbsoluteUri -ContentType $contentType
-            return "data:$mimeType;base64,$([Convert]::ToBase64String($bytes))"
+            return New-SearchRaster -Bytes $bytes
         }
         finally {
             $response.Dispose()

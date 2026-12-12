@@ -37,6 +37,16 @@ class PackageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "different stock-api version"):
             builder.check_manifests(art, mcp)
 
+    def test_windows_powershell_wrapper_is_not_a_release_entry(self):
+        art = builder.ROOT / "art/stock-monitor"
+        mcp = self.work / "mcp"
+        mcp.mkdir()
+        manifest = builder.load(builder.ROOT / "mcp/stock-api/mcp.server.json")
+        manifest["entry"] = {"command": "runtime/stock-api-mcp.ps1", "args": []}
+        (mcp / "mcp.server.json").write_text(json.dumps(manifest), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "must use the direct JavaScript entry"):
+            builder.check_manifests(art, mcp)
+
     def test_reject_outside_or_existing_output(self):
         for path in (self.work / "outside", builder.ROOT / "out"):
             result = subprocess.run([sys.executable, __file__.replace("test_build_stock", "build_stock"),

@@ -153,7 +153,7 @@ const normalizeCode = (value) => {
     match = input.match(/^(\d{6})[:._-]?(SH|SZ|BJ)$/);
     if (match) return match[2] + match[1];
     if (/^\d{6}$/.test(input)) {
-        const market = /^[48]/.test(input) ? "BJ" : /^[569]/.test(input) ? "SH" : "SZ";
+        const market = /^(920|[48])/.test(input) ? "BJ" : /^[569]/.test(input) ? "SH" : "SZ";
         return market + input;
     }
     match = input.match(/^HK[:._-]?(\d{1,5})$/);

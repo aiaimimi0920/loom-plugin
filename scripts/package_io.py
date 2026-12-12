@@ -85,6 +85,11 @@ def archive(source, target):
         for name in regular_tree(source):
             entry = zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0))
             entry.compress_type = zipfile.ZIP_DEFLATED
+            # Use explicit DOS regular-file attributes on every platform.
+            # zipfile's implicit Unix permissions under a Windows origin fail
+            # AssetLibrary's check for a consistent ZIP creator/attribute pair.
+            entry.create_system = 0
+            entry.external_attr = 0x20
             with archive_file.open(entry, "w") as out, (source / name).open("rb") as src:
                 shutil.copyfileobj(src, out)
     digest = sha(target)

@@ -209,14 +209,54 @@ fn joined_block_translations_respect_the_output_text_limit() {
     value["text"] = json!("context ".repeat(1_000));
     value["textBlocks"][0]["text"] = json!("a".repeat(10_000));
     value["textBlocks"][1]["text"] = json!("b".repeat(10_000));
-    let source: TranslationInput = serde_json::from_value(value).unwrap();
-    let result = translate_with(source, |_, request, _, _| {
-        let request: Value = serde_json::from_str(request)?;
-        let id = request["texts"][0][0].as_u64().unwrap();
-        let text = if id == 0 { "x" } else { "y" };
-        Ok(json!({ "translations": [[id, text.repeat(17_000)]] }).to_string())
-    });
-    assert!(result.is_err());
+    value["sourceHeight"] = json!(320);
+    let mut third = value["textBlocks"][0].clone();
+    third["top"] = json!(250);
+    third["text"] = json!("Never requested");
+    value["textBlocks"].as_array_mut().unwrap().push(third);
+    for (label, part, error) in [
+        (
+            "joined characters",
+            "x".repeat(17_000),
+            "translation text exceeds its output budget",
+        ),
+        (
+            "separator counts",
+            "x".repeat(16_384),
+            "translation text exceeds its output budget",
+        ),
+        (
+            "utf8 bytes",
+            "🦦".repeat(12_289),
+            "translation provider returned oversized text",
+        ),
+    ] {
+        let source: TranslationInput = serde_json::from_value(value.clone()).unwrap();
+        let mut calls = Vec::new();
+        let result = translate_with(source, |_, request, _, _| {
+            let request: Value = serde_json::from_str(request)?;
+            let id = request["texts"][0][0].as_u64().unwrap();
+            calls.push(id);
+            Ok(json!({ "translations": [[id, part]] }).to_string())
+        });
+        assert_eq!(result.unwrap_err().to_string(), error, "{label}");
+        assert_eq!(calls, [0, 1], "{label}");
+    }
+}
+
+#[test]
+fn joined_translations_allow_exact_byte_and_character_limits() {
+    for (first, second) in [
+        ("x".repeat(16_384), "y".repeat(16_383)),
+        ("🦦".repeat(12_288), "🌊".repeat(12_288)),
+    ] {
+        let source: TranslationInput = serde_json::from_value(input()).unwrap();
+        let result = translate_with(source, |_, request, _, _| {
+            Ok(response_for_block(request, &[&first, &second]))
+        })
+        .unwrap();
+        assert_eq!(result.text, format!("{first}\n{second}"));
+    }
 }
 
 #[test]

@@ -20,6 +20,7 @@ const {
   executeMarketSeries,
   executeOrderBook,
 } = require("./executors.js");
+const { handlesBeijingQuote, executeBeijingQuote } = require("./tencent-beijing.js");
 
 async function handleWrapperRequest(request, upstreamHandle) {
   if (!request || typeof request !== "object") return upstreamHandle(request);
@@ -41,8 +42,17 @@ async function handleWrapperRequest(request, upstreamHandle) {
   }
   if (request.method === "tools/call" && request.id !== undefined) {
     const params = asObject(request.params);
+    const args = asObject(params.arguments);
+    if (handlesBeijingQuote(params.name, args)) {
+      let result;
+      try {
+        result = createToolResult(await executeBeijingQuote(request, params.name, args, upstreamHandle));
+      } catch (error) {
+        result = marketSeriesError(args, error, params.name);
+      }
+      return { jsonrpc: "2.0", id: request.id, result };
+    }
     if (params.name === "get_stock") {
-      const args = asObject(params.arguments);
       if (args.source === "eastmoney") {
         let result;
         try {
@@ -54,7 +64,6 @@ async function handleWrapperRequest(request, upstreamHandle) {
       }
     }
     if (params.name === ORDER_BOOK_TOOL.name) {
-      const args = asObject(params.arguments);
       let result;
       try {
         result = createToolResult(await executeOrderBook(args));
@@ -67,7 +76,6 @@ async function handleWrapperRequest(request, upstreamHandle) {
       params.name === MARKET_SERIES_TOOL.name
       || (params.name === "get_klines" && params.arguments?.source === "eastmoney")
     ) {
-      const args = asObject(params.arguments);
       let result;
       try {
         result = createToolResult(await executeMarketSeries(args, upstreamHandle));
